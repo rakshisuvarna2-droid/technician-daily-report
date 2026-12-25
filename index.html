@@ -4,142 +4,503 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Technician Daily Report</title>
+<title>RT & QT Daily Reporting</title>
 <style>
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:18px;color:#172033}
-main{max-width:650px;margin:auto}
-h1{color:#174ea6;font-size:27px}
-.card{background:white;padding:20px;border-radius:15px;box-shadow:0 4px 18px #0001}
-.roles{display:flex;gap:10px;margin-bottom:20px}
-button{cursor:pointer}
-.role{flex:1;padding:13px;border:1px solid #bbb;border-radius:9px;background:white;font-weight:bold}
-.role.active{background:#e5efff;border:2px solid #1765d1;color:#174ea6}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-label{display:block;font-weight:bold;font-size:14px;margin:12px 0 6px}
-input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}
-h3{color:#174ea6;border-top:1px solid #eee;padding-top:18px;margin-top:22px}
-.submit{width:100%;padding:15px;background:#1765d1;color:white;border:0;border-radius:9px;font-size:17px;font-weight:bold;margin-top:22px}
-#status{margin-top:15px;padding:12px;border-radius:8px;display:none}
+body{margin:0;background:#f1f5f9;color:#172033;font-family:Arial,sans-serif}
+main{max-width:700px;margin:auto;padding:18px}
+h1{color:#173b70;font-size:25px;margin-bottom:5px}
+.subtitle{color:#64748b;margin-top:5px}
+.card{background:white;padding:20px;border-radius:15px;box-shadow:0 3px 15px #0001;margin-top:18px}
+label{display:block;font-weight:bold;font-size:14px;margin:13px 0 6px}
+input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px;background:white}
+button{cursor:pointer;border:0;border-radius:9px;padding:13px;font-size:15px;font-weight:bold}
+.primary{background:#1765d1;color:white;width:100%;margin-top:16px}
+.secondary{background:#e8f0fe;color:#174ea6;width:100%;margin-top:10px}
+.roles{display:flex;gap:10px;margin-top:20px}
+.role{flex:1;background:white;border:2px solid #cbd5e1;color:#334155}
+.role.active{background:#e8f0fe;border-color:#1765d1;color:#174ea6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+h3{font-size:17px;color:#174ea6;margin-top:22px;border-top:1px solid #e5e7eb;padding-top:18px}
+.entry{border:1px solid #dbe3ed;border-radius:12px;padding:15px;margin-top:14px}
+.entry h3{border:0;padding:0;margin:0 0 10px}
+.readonly{background:#f1f5f9;font-weight:bold}
+.small{font-size:13px;color:#64748b}
+.danger{background:#fee2e2;color:#991b1b;margin-top:10px;width:100%}
+#status{display:none;padding:12px;border-radius:8px;margin-top:15px}
 .ok{display:block!important;background:#dcfce7;color:#166534}
 .err{display:block!important;background:#fee2e2;color:#991b1b}
+#review{display:none}
+.reviewrow{padding:12px;border-bottom:1px solid #e2e8f0}
+footer{text-align:center;margin:30px 0;color:#64748b;font-size:13px}
+footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 [hidden]{display:none!important}
-@media(max-width:500px){.grid{grid-template-columns:1fr}body{padding:12px}.card{padding:15px}}
+@media(max-width:500px){
+ main{padding:12px}
+ .card{padding:15px}
+ .grid{grid-template-columns:1fr}
+ h1{font-size:22px}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>Technician Daily Report</h1>
-<p>Submit your daily QT or RT report.</p>
-<form class="card" id="form">
+<h1>Technician Daily Reporting</h1>
+<p class="subtitle">RT & QT Technician Daily Work Report</p>
+
+<div id="home" class="card">
+<h3>Select Your Team</h3>
 <div class="roles">
-<button type="button" class="role active" data-role="QT">QT Technician</button>
-<button type="button" class="role" data-role="RT">RT Technician</button>
+<button class="role" data-role="RT">RT Technician</button>
+<button class="role" data-role="QT">QT Technician</button>
 </div>
-<input type="hidden" name="role" value="QT">
-
-<div class="grid">
-<div><label>Reporting Date *</label><input type="date" name="reportDate" required></div>
-<div><label>Technician Name *</label><input name="technicianName" required></div>
-<div><label>Component Name *</label>
-<select name="componentName" required>
-<option value="">Select</option>
-<option>Display</option><option>Motherboard</option><option>Battery</option>
-<option>Camera</option><option>Charging Port</option><option>Speaker</option><option>Other</option>
-</select></div>
-<div><label>Process Type *</label>
-<select name="processType" required>
-<option value="">Select</option><option>Repair</option><option>Testing</option>
-<option>QC</option><option>Rework</option><option>Other</option>
-</select></div>
-</div>
-
-<section id="qt">
-<h3>QT Report Details</h3>
-<div class="grid">
-<div><label>Total Attempt *</label><input type="number" min="0" step="1" name="totalAttempt" required></div>
-<div><label>Total QC Pass *</label><input type="number" min="0" step="1" name="totalQcPass" required></div>
-<div><label>Total QC Fail *</label><input type="number" min="0" step="1" name="totalQcFail" required></div>
-<div><label>Pass Rate</label><input name="passRate" readonly></div>
-</div>
-</section>
-
-<section id="rt" hidden>
-<h3>RT Report Details</h3>
-<div class="grid">
-<div><label>Total Attempted *</label><input type="number" min="0" name="totalAttempted"></div>
-<div><label>False Issue *</label><input type="number" min="0" name="falseIssue"></div>
-<div><label>Sent to Vendor *</label><input type="number" min="0" name="sentToVendor"></div>
-<div><label>Recircle Service *</label><input type="number" min="0" name="recircleService"></div>
-<div><label>Retired *</label><input type="number" min="0" name="retired"></div>
-<div><label>Warranty *</label><input type="number" min="0" name="warranty"></div>
-<div><label>Total Received *</label><input type="number" min="0" name="totalReceived"></div>
-</div>
-</section>
-<button class="submit" type="submit" id="send">Submit Daily Report</button>
 <div id="status" role="status"></div>
-</form>
+</div>
+
+<div id="report" class="card" hidden>
+<h3 id="roleTitle">Technician Report</h3>
+
+<label>Reporting Date *</label>
+<input type="date" id="reportDate" required>
+
+<label>Technician Name *</label>
+<select id="technician" required></select>
+
+<div id="entries"></div>
+
+<button class="secondary" id="addEntry">+ Add Another Component</button>
+<button class="primary" id="reviewButton">Review Reports</button>
+<button class="secondary" id="backHome">Back to Home</button>
+<div id="formStatus"></div>
+</div>
+
+<div id="review" class="card">
+<h3>Review Your Reports</h3>
+<p class="small">Please check all entries before submitting.</p>
+<div id="reviewList"></div>
+<button class="secondary" id="editButton">Edit Reports</button>
+<button class="primary" id="submitButton">Submit All Reports</button>
+<div id="submitStatus"></div>
+</div>
+
+<footer>
+Team Lead? <a href="#" id="teamLeadLink">Team Lead Login</a>
+</footer>
 </main>
 
 <script>
-const f=document.getElementById('form');
-const qt=document.getElementById('qt'),rt=document.getElementById('rt');
-const statusBox=document.getElementById('status');
-const qtNames=['totalAttempt','totalQcPass','totalQcFail'];
-const rtNames=['totalAttempted','falseIssue','sentToVendor','recircleService','retired','warranty','totalReceived'];
+const rtNames = [
+"Prashanth Kanthrel","Prasanth","Harshith","Pavan","Nawaz B",
+"Srujan Salian","Raghavendra D","Aryan Suman","Manoj Kumar",
+"Suraj","Amith Thiwari","Umesh","Hemanth Kumar K","Failsal",
+"Ganesh Das","Swarnasing Jamatia","Joytesh Jamatia","Chitra"
+];
 
-function setRole(role){
- f.elements.role.value=role;
- document.querySelectorAll('.role').forEach(b=>b.classList.toggle('active',b.dataset.role===role));
- qt.hidden=role!=='QT';rt.hidden=role!=='RT';
- qtNames.forEach(n=>f.elements[n].required=role==='QT');
- rtNames.forEach(n=>f.elements[n].required=role==='RT');
- statusBox.className='';statusBox.textContent='';
+const qtNames = [
+"Likith","Manish","Karthik","Navin","Anil",
+"Pramod","Mahesh","Sanjeev","Sahebjaan"
+];
+
+const components = [
+"Motor Solid V3.2 (GL301294)",
+"Motor Pneumatic V3.0 (GL301295)",
+"Motor Controller V2.X (GL301039)",
+"MOTOR CONTROLLER HARNESS V2.5",
+"PERIPHERAL HARNESS V2.5",
+"Motor Controller V3.X (Solid)",
+"Wiring Harness V3.2",
+"Motor Controller V3.X (Pneumatic)",
+"SADDLE LOCK V2.5",
+"THROTTLE V2.5",
+"HORN SWITCH V2.5/V2.6",
+"Throttle V3",
+"LEFT BRAKE LEVER V2.5/V2.6",
+"HORN SPLITTER V2.5/V2.6",
+"RIGHT BRAKE LEVER V2.5/V2.6",
+"Display Unit V3",
+"THROTTLE SPLITTER V2.5/V2.6",
+"HORN V2.5/V2.6",
+"Saddle Lock V3.2",
+"Horn V3",
+"Headlight V3",
+"TAILLIGHT V2.5/V2.6",
+"Motor_Y1S",
+"Saddle Lock_Y1S",
+"Tail Light V3",
+"Wiring Harness V3.0",
+"Horn Switch V3",
+"HORN RELAY V2.5/V2.6",
+"Front Wheel Y1S",
+"MCU_Y1S",
+"Front Tyre (90/90-24) Y1S",
+"Front Shocker T Handle Y1S",
+"Harness Main Cable_Y1S",
+"Rear Tyre (100/90-14) Y1S",
+"Motor Controller V2.X (D2520201)",
+"Saddle Lock V3.0",
+"Imperium Device",
+"Horn Relay V3",
+"Vehicle Display_Y1S",
+"Front Left Shocker Y1S",
+"Saddle Y1S",
+"Saddle Rear Y1S",
+"Front Right Shocker Y1S",
+"Center Stand Y1S",
+"Combination Switch Right & Throttle Y1S",
+"Battery Bucket_Y1S",
+"Handlebar Y1S",
+"Side Stand Y1S",
+"Battery Connector Pigtail_Y1S",
+"Swing Arm Y1S",
+"Front Right Indicator Y1S",
+"Headlight_Y1S",
+"Rear Left Indicator Y1S",
+"IOT Buzzer Pigtail Y1S",
+"Front Left Indicator Y1S",
+"Rear Right Indicator Y1S",
+"Combination Switch Left Y1S",
+"MCU Power Pigtail Y1S",
+"Horn Y1S",
+"MCU Pigtail Y1S",
+"Battery Cable (New) V3",
+"Brake Shoe Front V3",
+"Brake Shoe Rear V3",
+"Brake Shoe V2.5",
+"Carrier Front Y1S",
+"CENTER STAND V2.5/V2.6",
+"COMBINATION SWITCH LEFT MV",
+"FRONT BRAKE CABLE V2.5/V2.6",
+"Front Brake Cable V3",
+"FRONT BRAKE V2.5",
+"FRONT SHOCKER T HANDLE V2.5/V2.6",
+"Front Shocker T Handle V3",
+"FRONT T FORK MV",
+"LEFT FRONT SHOCKER V2.5/V2.6",
+"REAR BRAKE CABLE V2.5",
+"Rear Brake Cable V3",
+"REAR BRAKE SET V2.5/V2.6",
+"REAR SHOCKER V2.5/V2.6",
+"Rear Shocker Y1S",
+"RIGHT FRONT SHOCKER V2.5/V2.6",
+"SADDLE V2.5",
+"Saddle V3.0",
+"Saddle V3.2",
+"Swing Arm V3",
+"Motor_MV",
+"Backrest Y1S",
+"Center Stand V3",
+"DC DC CONVERTER Y1S",
+"Disc Brake Rotor Rear Y1S",
+"Disc Brake Rotor Front Y1S",
+"Brake E-switch Left Y1S",
+"Front Wheel Pneumatic V3.0",
+"Brake E-switch Right Y1S",
+"Front Wheel Solid V3.2",
+"FRONT WHEEL V2.5",
+"Front Brake Plate V3",
+"MOTOR (Yadea BLDC) V2.5/V2.6",
+"Rear Brake Set (Assembly) V3",
+"Handlebar Lock SET Y1S",
+"Left Front Shocker V3",
+"Left Front Shocker with Boot V2.5",
+"Rear Brake Plate V3",
+"Rear Shocker V3",
+"Right Front Shocker V3",
+"Right Front Shocker with Boot V2.5",
+"Front Brake Pad Set Y1S",
+"Rear Brake Pad SET Y1S",
+"HORN MV",
+"COMBINATION SWITCH RIGHT MV",
+"TAIL LAMP MV",
+"USB CHARGING PORT MV",
+"Rear Brake Master Cylinder Pump Kit Y1S",
+"Front Brake Fluid Reservoir Y1S",
+"Taillight Y1S",
+"BATTERY CONNECTOR PIGTAIL V2.5/V2.6",
+"Front Brake Set (Assembly) V3",
+"HEAD LIGHT V2.5",
+"Motor_BG",
+"SWING ARM V2.5",
+"CARRIER DEX V2.5/V2.6",
+"BATTERY BUCKET V2.5/V2.6",
+"Battery Bucket V3",
+"Left Brake Lever Y1S",
+"Right Brake Lever Y1S",
+"HANDLEBAR V2.5",
+"Brake Switch V3",
+"HSD Pigtail V2.5",
+"HANDLEBAR STEM BOLT V2.5",
+"INDICATOR MV",
+"Rear View Mirror Lh MV",
+"Rear View Mirror Rh MV"
+];
+
+const home = document.getElementById("home");
+const report = document.getElementById("report");
+const review = document.getElementById("review");
+const entriesBox = document.getElementById("entries");
+const technician = document.getElementById("technician");
+const reportDate = document.getElementById("reportDate");
+
+let currentRole = "";
+let entries = [];
+
+function today(){
+ const d = new Date();
+ return new Date(d.getTime()-d.getTimezoneOffset()*60000)
+ .toISOString().slice(0,10);
 }
-document.querySelectorAll('.role').forEach(b=>b.addEventListener('click',()=>setRole(b.dataset.role)));
+reportDate.value = today();
 
-function rate(){
- const total=Number(f.elements.totalAttempt.value),pass=Number(f.elements.totalQcPass.value);
- f.elements.passRate.value=f.elements.totalAttempt.value!==''&&total>0&&f.elements.totalQcPass.value!==''?(pass/total*100).toFixed(2)+'%':'';
+function showMessage(element,message,type){
+ element.className = type;
+ element.textContent = message;
+ element.style.display = "block";
 }
-['totalAttempt','totalQcPass'].forEach(n=>f.elements[n].addEventListener('input',rate));
 
-const now=new Date();
-f.elements.reportDate.value=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function startRole(role){
+ currentRole = role;
+ entries = [];
+ technician.innerHTML = '<option value="">Select technician</option>';
+ const names = role === "RT" ? rtNames : qtNames;
+ names.forEach(name=>{
+  const option = document.createElement("option");
+  option.value = name;
+  option.textContent = name;
+  technician.appendChild(option);
+ });
+ document.getElementById("roleTitle").textContent =
+ role === "RT" ? "RT Technician Report" : "QT Technician Report";
+ home.hidden = true;
+ review.style.display = "none";
+ report.hidden = false;
+ entriesBox.innerHTML = "";
+ addEntry();
+}
 
-f.addEventListener('submit',async e=>{
- e.preventDefault();
- statusBox.className='';statusBox.textContent='';
- const data=Object.fromEntries(new FormData(f).entries());
- const role=data.role, fields=role==='QT'?qtNames:rtNames;
- for(const n of fields){
-   if(data[n]===''||!Number.isInteger(Number(data[n]))||Number(data[n])<0){
-     statusBox.className='err';statusBox.textContent='Please enter valid whole numbers in all required fields.';return;
-   }
-   data[n]=Number(data[n]);
- }
- if(role==='QT'&&data.totalAttempt!==data.totalQcPass+data.totalQcFail){
-   statusBox.className='err';statusBox.textContent='QC Pass plus QC Fail must equal Total Attempt.';return;
- }
- if(role==='QT'&&data.totalAttempt===0){
-   statusBox.className='err';statusBox.textContent='Total Attempt must be greater than zero.';return;
- }
- data.submittedAt=new Date().toISOString();
- const btn=document.getElementById('send');
- btn.disabled=true;btn.textContent='Submitting...';
- try{
-   const response=await fetch('/api/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-   const result=await response.json();
-   if(!response.ok||!result.success)throw new Error(result.error||'Submission was not confirmed.');
-   statusBox.className='ok';statusBox.textContent='Report submitted successfully!';
-   f.reset();setRole(role);
-   const d=new Date();f.elements.reportDate.value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-   rate();
- }catch(err){
-   statusBox.className='err';statusBox.textContent=err.message||'Submission failed. Please try again.';
- }finally{btn.disabled=false;btn.textContent='Submit Daily Report';}
+document.querySelectorAll("[data-role]").forEach(button=>{
+ button.addEventListener("click",()=>startRole(button.dataset.role));
 });
-setRole('QT');
+
+function field(label,name,type="number"){
+ return `
+ <label>${label} *</label>
+ <input type="${type}" name="${name}" min="0" step="1" required>
+ `;
+}
+
+function addEntry(){
+ const div = document.createElement("div");
+ div.className = "entry";
+ div.innerHTML = `
+ <h3>Component Report ${entriesBox.children.length+1}</h3>
+ <label>Component Name *</label>
+ <select name="componentName" required>
+  <option value="">Search / Select Component</option>
+  ${components.map(c=>`<option value="${c.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}">${c}</option>`).join("")}
+ </select>
+ <label>Process Type *</label>
+ <select name="processType" required>
+  <option value="">Select Process</option>
+  <option>With Process</option>
+  <option>Without Process</option>
+ </select>
+ <div class="grid" data-fields></div>
+ <button type="button" class="danger remove">Remove This Component</button>
+ `;
+ const fields = div.querySelector("[data-fields]");
+
+ if(currentRole === "QT"){
+  fields.innerHTML =
+   field("Total Attempt","totalAttempt")+
+   field("Total QC Pass","totalQcPass")+
+   field("Total QC Fail","totalQcFail")+
+   `<div><label>Pass Rate</label><input class="readonly" name="passRate" readonly></div>`;
+ }else{
+  fields.innerHTML =
+   field("Total Attempted","totalAttempted")+
+   field("False Issue","falseIssue")+
+   field("Sent to Vendor","sentToVendor")+
+   field("Recircle Service","recircleService")+
+   field("Retired","retired")+
+   field("Warranty","warranty")+
+   `<div><label>Total Received</label><input class="readonly" name="totalReceived" readonly></div>`;
+ }
+
+ div.addEventListener("input",()=>calculate(div));
+ div.querySelector(".remove").addEventListener("click",()=>{
+  if(entriesBox.children.length === 1){
+   alert("At least one component report is required.");
+   return;
+  }
+  div.remove();
+  renumber();
+ });
+ entriesBox.appendChild(div);
+}
+
+function numberValue(div,name){
+ return Number(div.querySelector(`[name="${name}"]`).value || 0);
+}
+
+function calculate(div){
+ if(currentRole === "QT"){
+  const total = numberValue(div,"totalAttempt");
+  const pass = numberValue(div,"totalQcPass");
+  div.querySelector('[name="passRate"]').value =
+   total > 0 ? (pass/total*100).toFixed(2)+"%" : "";
+ }else{
+  const total =
+   numberValue(div,"falseIssue")+
+   numberValue(div,"sentToVendor")+
+   numberValue(div,"recircleService")+
+   numberValue(div,"retired")+
+   numberValue(div,"warranty");
+  div.querySelector('[name="totalReceived"]').value = total;
+ }
+}
+
+function renumber(){
+ [...entriesBox.children].forEach((div,index)=>{
+  div.querySelector("h3").textContent = `Component Report ${index+1}`;
+ });
+}
+
+document.getElementById("addEntry").addEventListener("click",addEntry);
+
+function collectReports(){
+ const name = technician.value;
+ const date = reportDate.value;
+ if(!name || !date){
+  throw new Error("Please select the reporting date and technician name.");
+ }
+ const reports = [];
+ [...entriesBox.children].forEach((div,index)=>{
+  const data = Object.fromEntries(new FormData(div.querySelector("form") || createForm(div)).entries());
+  const component = div.querySelector('[name="componentName"]').value;
+  const process = div.querySelector('[name="processType"]').value;
+  if(!component || !process){
+   throw new Error(`Please complete Component Report ${index+1}.`);
+  }
+  const item = {
+   role:currentRole,
+   reportDate:date,
+   technicianName:name,
+   componentName:component,
+   processType:process,
+   submittedAt:new Date().toISOString()
+  };
+  const numericNames = currentRole === "QT"
+   ? ["totalAttempt","totalQcPass","totalQcFail"]
+   : ["totalAttempted","falseIssue","sentToVendor","recircleService","retired","warranty"];
+
+  numericNames.forEach(fieldName=>{
+   const input = div.querySelector(`[name="${fieldName}"]`);
+   if(input.value === "" || !Number.isInteger(Number(input.value)) || Number(input.value)<0){
+    throw new Error(`Enter a valid whole number for ${fieldName} in Component Report ${index+1}.`);
+   }
+   item[fieldName] = Number(input.value);
+  });
+
+  if(currentRole === "QT"){
+   if(item.totalAttempt <= 0) throw new Error("Total Attempt must be greater than zero.");
+   if(item.totalQcPass + item.totalQcFail !== item.totalAttempt){
+    throw new Error(`QC Pass + QC Fail must equal Total Attempt in Component Report ${index+1}.`);
+   }
+   item.passRate = (item.totalQcPass/item.totalAttempt*100).toFixed(2);
+  }else{
+   item.totalReceived =
+    item.falseIssue+item.sentToVendor+item.recircleService+
+    item.retired+item.warranty;
+  }
+  reports.push(item);
+ });
+ return reports;
+}
+
+function createForm(div){
+ const form = document.createElement("form");
+ form.append(...[...div.querySelectorAll("input,select")].map(el=>el.cloneNode(true)));
+ return form;
+}
+
+document.getElementById("reviewButton").addEventListener("click",()=>{
+ try{
+  entries = collectReports();
+  const list = document.getElementById("reviewList");
+  list.innerHTML = "";
+  entries.forEach((item,index)=>{
+   const row = document.createElement("div");
+   row.className = "reviewrow";
+   const details = currentRole === "QT"
+    ? `Attempt: ${item.totalAttempt} | Pass: ${item.totalQcPass} | Fail: ${item.totalQcFail} | Pass Rate: ${item.passRate}%`
+    : `Attempted: ${item.totalAttempted} | False: ${item.falseIssue} | Vendor: ${item.sentToVendor} | Recircle: ${item.recircleService} | Retired: ${item.retired} | Warranty: ${item.warranty} | Received: ${item.totalReceived}`;
+   row.textContent =
+    `${index+1}. ${item.componentName} — ${item.processType}. ${details}`;
+   list.appendChild(row);
+  });
+  report.hidden = true;
+  review.style.display = "block";
+ }catch(error){
+  showMessage(document.getElementById("formStatus"),error.message,"err");
+ }
+});
+
+document.getElementById("editButton").addEventListener("click",()=>{
+ review.style.display = "none";
+ report.hidden = false;
+});
+
+document.getElementById("backHome").addEventListener("click",()=>{
+ report.hidden = true;
+ home.hidden = false;
+});
+
+document.getElementById("submitButton").addEventListener("click",async()=>{
+ const button = document.getElementById("submitButton");
+ const status = document.getElementById("submitStatus");
+ button.disabled = true;
+ button.textContent = "Submitting...";
+ status.style.display = "none";
+
+ try{
+  // Submit each component as an individual report row.
+  for(let i=0;i<entries.length;i++){
+   const response = await fetch("/api/submit",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(entries[i])
+   });
+   const result = await response.json();
+   if(!response.ok || !result.success){
+    throw new Error(`Component report ${i+1} was not confirmed. ${result.error || ""}`);
+   }
+  }
+
+  showMessage(status,"All reports submitted successfully!","ok");
+  const message = entries.map(item=>
+   `${item.role} Report\nTechnician: ${item.technicianName}\nComponent: ${item.componentName}\nProcess: ${item.processType}\nDate: ${item.reportDate}`
+  ).join("\n\n");
+  const copyButton = document.createElement("button");
+  copyButton.className = "secondary";
+  copyButton.textContent = "Copy WhatsApp Summary";
+  copyButton.onclick = async()=>{
+   await navigator.clipboard.writeText(message);
+   copyButton.textContent = "Copied!";
+  };
+  status.appendChild(copyButton);
+  button.textContent = "Submitted";
+ }catch(error){
+  showMessage(status,error.message,"err");
+  button.disabled = false;
+  button.textContent = "Try Again";
+ }
+});
+
+document.getElementById("teamLeadLink").addEventListener("click",event=>{
+ event.preventDefault();
+ alert("Team Lead login will be activated after the secure backend is configured.");
+});
 </script>
 </body>
 </html>
