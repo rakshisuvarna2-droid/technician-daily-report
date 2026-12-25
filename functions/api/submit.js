@@ -55,8 +55,8 @@ export async function onRequestPost({ request, env }) {
     if (!response.ok || result.success !== true) {
       return json({
         success: false,
-        error: result.error || "Google Sheets did not confirm the submission.",
-        stage: result.stage || "Not provided by Google",
+      error: (result.error || "Google Sheets did not confirm the submission.") +
+  " | Stage: " + (result.stage || "Not provided"),
         httpStatus: response.status
       }, 502);
     }
