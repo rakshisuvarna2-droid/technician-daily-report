@@ -2,7 +2,6 @@
 export async function onRequestPost(context) {
   try {
     const { request, env } = context;
-
     const body = await request.json();
 
     const username = String(body.username || "");
@@ -18,25 +17,24 @@ export async function onRequestPost(context) {
       );
     }
 
-    const appsScriptUrl = env.GOOGLE_APPS_SCRIPT_URL;
-
-    if (!appsScriptUrl) {
-      throw new Error("Google Apps Script URL is not configured.");
+    if (!env.TEAM_LEAD_API_KEY) {
+      throw new Error("Dashboard API key is not configured.");
     }
 
-    const response = await fetch(appsScriptUrl, {
+    const response = await fetch(env.GOOGLE_APPS_SCRIPT_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        action: "getDashboardData"
+        action: "getDashboardData",
+        apiKey: env.TEAM_LEAD_API_KEY
       })
     });
 
     const result = await response.json();
 
-    if (!response.ok || result.success !== true) {
+    if (result.success !== true) {
       throw new Error(
         result.error || "Unable to retrieve dashboard reports."
       );
