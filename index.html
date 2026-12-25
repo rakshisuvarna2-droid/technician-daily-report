@@ -5,16 +5,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RT & QT Daily Reporting</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#172033;font-family:Arial,sans-serif}
-main{max-width:700px;margin:auto;padding:18px}
-h1{color:#173b70;font-size:25px;margin-bottom:5px}
-.subtitle{color:#64748b;margin-top:5px}
+main{max-width:850px;margin:auto;padding:18px}
+h1{color:#173b70;font-size:25px}
+.subtitle{color:#64748b}
 .card{background:white;padding:20px;border-radius:15px;box-shadow:0 3px 15px #0001;margin-top:18px}
 label{display:block;font-weight:bold;font-size:14px;margin:13px 0 6px}
 input,select{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px;background:white}
 button{cursor:pointer;border:0;border-radius:9px;padding:13px;font-size:15px;font-weight:bold}
+button:disabled{opacity:.6;cursor:not-allowed}
 .primary{background:#1765d1;color:white;width:100%;margin-top:16px}
 .secondary{background:#e8f0fe;color:#174ea6;width:100%;margin-top:10px}
 .roles{display:flex;gap:10px;margin-top:20px}
@@ -28,13 +30,14 @@ h3{font-size:17px;color:#174ea6;margin-top:22px;border-top:1px solid #e5e7eb;pad
 .small{font-size:13px;color:#64748b}
 .danger{background:#fee2e2;color:#991b1b;margin-top:10px;width:100%}
 #status{display:none;padding:12px;border-radius:8px;margin-top:15px}
-.ok{display:block!important;background:#dcfce7;color:#166534}
-.err{display:block!important;background:#fee2e2;color:#991b1b}
+.ok{display:block!important;background:#dcfce7;color:#166534;padding:12px}
+.err{display:block!important;background:#fee2e2;color:#991b1b;padding:12px}
 #review{display:none}
 .reviewrow{padding:12px;border-bottom:1px solid #e2e8f0}
 footer{text-align:center;margin:30px 0;color:#64748b;font-size:13px}
 footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 [hidden]{display:none!important}
+table{font-size:13px}
 @media(max-width:500px){
  main{padding:12px}
  .card{padding:15px}
@@ -43,8 +46,10 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 }
 </style>
 </head>
+
 <body>
 <main>
+
 <h1>Technician Daily Reporting</h1>
 <p class="subtitle">RT & QT Technician Daily Work Report</p>
 
@@ -64,7 +69,12 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 <input type="date" id="reportDate" required>
 
 <label>Technician Name *</label>
-<select id="technician" required></select>
+<input type="text" id="technicianSearch"
+list="technicianOptions"
+placeholder="Search technician name..."
+autocomplete="off">
+<datalist id="technicianOptions"></datalist>
+<input type="hidden" id="technician">
 
 <div id="entries"></div>
 
@@ -85,44 +95,41 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 
 <!-- TEAM LEAD LOGIN -->
 <section class="card" id="teamLeadPanel" hidden>
-  <h2>Team Lead Login</h2>
-
-  <div class="grid">
-    <label>
-      Username
-      <input type="text" id="teamLeadUsername" placeholder="Enter username">
-    </label>
-
-    <label>
-      Password
-      <input type="password" id="teamLeadPassword" placeholder="Enter password">
-    </label>
-  </div>
-
-  <button class="primary" id="teamLeadLogin">Login</button>
-  <p id="teamLeadStatus" class="small" role="status"></p>
+<h2>Team Lead Login</h2>
+<label>Username</label>
+<input type="text" id="teamLeadUsername" placeholder="Enter username">
+<label>Password</label>
+<input type="password" id="teamLeadPassword" placeholder="Enter password">
+<button class="primary" id="teamLeadLogin">Login</button>
+<p id="teamLeadStatus" class="small" role="status"></p>
 </section>
 
 <!-- TEAM LEAD DASHBOARD -->
 <section class="card" id="teamLeadDashboard" hidden>
-  <h2>Team Lead Dashboard</h2>
+<h2>Team Lead Dashboard</h2>
+<p id="dashboardSummary"></p>
 
-  <p id="dashboardSummary"></p>
+<h3>RT Reports</h3>
+<div id="rtReportTable"></div>
 
-  <h3>RT Reports</h3>
-  <div id="rtReportTable"></div>
+<h3>QT Reports</h3>
+<div id="qtReportTable"></div>
 
-  <h3>QT Reports</h3>
-  <div id="qtReportTable"></div>
-
-  <button class="secondary" id="logoutTeamLead">Logout</button>
+<button class="secondary" id="logoutTeamLead">Logout</button>
 </section>
- <footer>
+
+<footer>
 Team Lead? <a href="#" id="teamLeadLink">Team Lead Login</a>
 </footer>
+
 </main>
 
 <script>
+
+// ===============================
+// TECHNICIAN NAMES
+// ===============================
+
 const rtNames = [
 "Prashanth Kanthrel","Prasanth","Harshith","Pavan","Nawaz B",
 "Srujan Salian","Raghavendra D","Aryan Suman","Manoj Kumar",
@@ -134,6 +141,10 @@ const qtNames = [
 "Likith","Manish","Karthik","Navin","Anil",
 "Pramod","Mahesh","Sanjeev","Sahebjaan"
 ];
+
+// ===============================
+// COMPONENT LIST
+// ===============================
 
 const components = [
 "Motor Solid V3.2 (GL301294)",
@@ -269,21 +280,29 @@ const components = [
 "Rear View Mirror Rh MV"
 ];
 
+// ===============================
+// ELEMENTS AND STATE
+// ===============================
+
 const home = document.getElementById("home");
 const report = document.getElementById("report");
 const review = document.getElementById("review");
 const entriesBox = document.getElementById("entries");
 const technician = document.getElementById("technician");
+const technicianSearch = document.getElementById("technicianSearch");
+const technicianOptions = document.getElementById("technicianOptions");
 const reportDate = document.getElementById("reportDate");
 
 let currentRole = "";
 let entries = [];
+let activeTechnicianNames = [];
 
 function today(){
  const d = new Date();
  return new Date(d.getTime()-d.getTimezoneOffset()*60000)
  .toISOString().slice(0,10);
 }
+
 reportDate.value = today();
 
 function showMessage(element,message,type){
@@ -292,65 +311,153 @@ function showMessage(element,message,type){
  element.style.display = "block";
 }
 
+// ===============================
+// TECHNICIAN SEARCH
+// ===============================
+
 function startRole(role){
+
  currentRole = role;
  entries = [];
- technician.innerHTML = '<option value="">Select technician</option>';
- const names = role === "RT" ? rtNames : qtNames;
- names.forEach(name=>{
+
+ activeTechnicianNames = role === "RT" ? rtNames : qtNames;
+
+ technicianSearch.value = "";
+ technician.value = "";
+
+ technicianOptions.replaceChildren();
+
+ activeTechnicianNames.forEach(name=>{
   const option = document.createElement("option");
   option.value = name;
-  option.textContent = name;
-  technician.appendChild(option);
+  technicianOptions.appendChild(option);
  });
+
  document.getElementById("roleTitle").textContent =
  role === "RT" ? "RT Technician Report" : "QT Technician Report";
+
  home.hidden = true;
  review.style.display = "none";
  report.hidden = false;
  entriesBox.innerHTML = "";
+
+ document.getElementById("formStatus").style.display = "none";
+
  addEntry();
 }
 
-document.querySelectorAll("[data-role]").forEach(button=>{
- button.addEventListener("click",()=>startRole(button.dataset.role));
+technicianSearch.addEventListener("input",()=>{
+ const typed = technicianSearch.value.trim().toLowerCase();
+
+ const match = activeTechnicianNames.find(
+  name => name.toLowerCase() === typed
+ );
+
+ technician.value = match || "";
 });
 
-function field(label,name,type="number"){
+document.querySelectorAll("[data-role]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  startRole(button.dataset.role);
+ });
+});
+
+// ===============================
+// NUMBER FIELDS
+// ===============================
+
+function field(label,name){
  return `
  <label>${label} *</label>
- <input type="${type}" name="${name}" min="0" step="1" required>
+ <input type="number" name="${name}" min="0" step="1" required>
  `;
 }
 
+// ===============================
+// ADD COMPONENT REPORT
+// ===============================
+
+let componentCounter = 0;
+
 function addEntry(){
+
+ componentCounter++;
+
  const div = document.createElement("div");
  div.className = "entry";
+
+ const datalistId = "componentOptions" + componentCounter;
+
  div.innerHTML = `
  <h3>Component Report ${entriesBox.children.length+1}</h3>
+
  <label>Component Name *</label>
- <select name="componentName" required>
-  <option value="">Search / Select Component</option>
-  ${components.map(c=>`<option value="${c.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}">${c}</option>`).join("")}
- </select>
+
+ <input
+ type="text"
+ name="componentName"
+ list="${datalistId}"
+ placeholder="Search / Select Component..."
+ autocomplete="off"
+ required
+ >
+
+ <datalist id="${datalistId}"></datalist>
+
  <label>Process Type *</label>
+
  <select name="processType" required>
-  <option value="">Select Process</option>
-  <option>With Process</option>
-  <option>Without Process</option>
+ <option value="">Select Process</option>
+ <option>With Process</option>
+ <option>Without Process</option>
  </select>
+
  <div class="grid" data-fields></div>
- <button type="button" class="danger remove">Remove This Component</button>
+
+ <button type="button" class="danger remove">
+ Remove This Component
+ </button>
  `;
+
+ const componentInput = div.querySelector('[name="componentName"]');
+ const datalist = div.querySelector("datalist");
+
+ components.forEach(component=>{
+  const option = document.createElement("option");
+  option.value = component;
+  datalist.appendChild(option);
+ });
+
+ // Accept only an existing component name.
+ componentInput.addEventListener("change",()=>{
+  const match = components.find(
+   c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
+  );
+  componentInput.value = match || "";
+ });
+
+ componentInput.addEventListener("blur",()=>{
+  const match = components.find(
+   c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
+  );
+  if(match) componentInput.value = match;
+ });
+
  const fields = div.querySelector("[data-fields]");
 
  if(currentRole === "QT"){
+
   fields.innerHTML =
    field("Total Attempt","totalAttempt")+
    field("Total QC Pass","totalQcPass")+
    field("Total QC Fail","totalQcFail")+
-   `<div><label>Pass Rate</label><input class="readonly" name="passRate" readonly></div>`;
+   `<div>
+    <label>Pass Rate</label>
+    <input class="readonly" name="passRate" readonly>
+   </div>`;
+
  }else{
+
   fields.innerHTML =
    field("Total Attempted","totalAttempted")+
    field("False Issue","falseIssue")+
@@ -358,64 +465,105 @@ function addEntry(){
    field("Recircle Service","recircleService")+
    field("Retired","retired")+
    field("Warranty","warranty")+
-   `<div><label>Total Received</label><input class="readonly" name="totalReceived" readonly></div>`;
+   `<div>
+    <label>Total Received</label>
+    <input class="readonly" name="totalReceived" readonly>
+   </div>`;
  }
 
- div.addEventListener("input",()=>calculate(div));
+ div.addEventListener("input",()=>{
+  calculate(div);
+ });
+
  div.querySelector(".remove").addEventListener("click",()=>{
   if(entriesBox.children.length === 1){
    alert("At least one component report is required.");
    return;
   }
+
   div.remove();
   renumber();
  });
+
  entriesBox.appendChild(div);
 }
+
+// ===============================
+// CALCULATIONS
+// ===============================
 
 function numberValue(div,name){
  return Number(div.querySelector(`[name="${name}"]`).value || 0);
 }
 
 function calculate(div){
+
  if(currentRole === "QT"){
+
   const total = numberValue(div,"totalAttempt");
   const pass = numberValue(div,"totalQcPass");
+
   div.querySelector('[name="passRate"]').value =
    total > 0 ? (pass/total*100).toFixed(2)+"%" : "";
+
  }else{
+
   const total =
    numberValue(div,"falseIssue")+
    numberValue(div,"sentToVendor")+
    numberValue(div,"recircleService")+
    numberValue(div,"retired")+
    numberValue(div,"warranty");
+
   div.querySelector('[name="totalReceived"]').value = total;
  }
 }
 
 function renumber(){
  [...entriesBox.children].forEach((div,index)=>{
-  div.querySelector("h3").textContent = `Component Report ${index+1}`;
+  div.querySelector("h3").textContent =
+   `Component Report ${index+1}`;
  });
 }
 
 document.getElementById("addEntry").addEventListener("click",addEntry);
 
+// ===============================
+// COLLECT REPORTS
+// ===============================
+
 function collectReports(){
+
  const name = technician.value;
  const date = reportDate.value;
- if(!name || !date){
-  throw new Error("Please select the reporting date and technician name.");
+
+ if(!name){
+  throw new Error("Please select a valid technician name from the suggestions.");
  }
+
+ if(!date){
+  throw new Error("Please select the reporting date.");
+ }
+
  const reports = [];
+
  [...entriesBox.children].forEach((div,index)=>{
-  const data = Object.fromEntries(new FormData(div.querySelector("form") || createForm(div)).entries());
-  const component = div.querySelector('[name="componentName"]').value;
+
+  const componentInput = div.querySelector('[name="componentName"]');
+  const component = components.find(
+   c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
+  );
+
   const process = div.querySelector('[name="processType"]').value;
-  if(!component || !process){
-   throw new Error(`Please complete Component Report ${index+1}.`);
+
+  if(!component){
+   throw new Error(`Please select a valid component in Component Report ${index+1}.`);
   }
+
+  if(!process){
+   throw new Error(`Please select Process Type in Component Report ${index+1}.`);
+  }
+
   const item = {
    role:currentRole,
    reportDate:date,
@@ -424,59 +572,96 @@ function collectReports(){
    processType:process,
    submittedAt:new Date().toISOString()
   };
+
   const numericNames = currentRole === "QT"
    ? ["totalAttempt","totalQcPass","totalQcFail"]
    : ["totalAttempted","falseIssue","sentToVendor","recircleService","retired","warranty"];
 
   numericNames.forEach(fieldName=>{
+
    const input = div.querySelector(`[name="${fieldName}"]`);
-   if(input.value === "" || !Number.isInteger(Number(input.value)) || Number(input.value)<0){
-    throw new Error(`Enter a valid whole number for ${fieldName} in Component Report ${index+1}.`);
+
+   if(input.value === "" ||
+      !Number.isInteger(Number(input.value)) ||
+      Number(input.value)<0){
+
+    throw new Error(
+     `Enter a valid whole number for ${fieldName} in Component Report ${index+1}.`
+    );
    }
+
    item[fieldName] = Number(input.value);
   });
 
   if(currentRole === "QT"){
-   if(item.totalAttempt <= 0) throw new Error("Total Attempt must be greater than zero.");
-   if(item.totalQcPass + item.totalQcFail !== item.totalAttempt){
-    throw new Error(`QC Pass + QC Fail must equal Total Attempt in Component Report ${index+1}.`);
+
+   if(item.totalAttempt <= 0){
+    throw new Error("Total Attempt must be greater than zero.");
    }
-   item.passRate = (item.totalQcPass/item.totalAttempt*100).toFixed(2);
+
+   if(item.totalQcPass + item.totalQcFail !== item.totalAttempt){
+    throw new Error(
+     `QC Pass + QC Fail must equal Total Attempt in Component Report ${index+1}.`
+    );
+   }
+
+   item.passRate =
+    (item.totalQcPass/item.totalAttempt*100).toFixed(2);
+
   }else{
+
    item.totalReceived =
-    item.falseIssue+item.sentToVendor+item.recircleService+
-    item.retired+item.warranty;
+    item.falseIssue+
+    item.sentToVendor+
+    item.recircleService+
+    item.retired+
+    item.warranty;
   }
+
   reports.push(item);
  });
+
  return reports;
 }
 
-function createForm(div){
- const form = document.createElement("form");
- form.append(...[...div.querySelectorAll("input,select")].map(el=>el.cloneNode(true)));
- return form;
-}
+// ===============================
+// REVIEW REPORTS
+// ===============================
 
 document.getElementById("reviewButton").addEventListener("click",()=>{
+
  try{
+
   entries = collectReports();
+
   const list = document.getElementById("reviewList");
   list.innerHTML = "";
+
   entries.forEach((item,index)=>{
+
    const row = document.createElement("div");
    row.className = "reviewrow";
+
    const details = currentRole === "QT"
     ? `Attempt: ${item.totalAttempt} | Pass: ${item.totalQcPass} | Fail: ${item.totalQcFail} | Pass Rate: ${item.passRate}%`
     : `Attempted: ${item.totalAttempted} | False: ${item.falseIssue} | Vendor: ${item.sentToVendor} | Recircle: ${item.recircleService} | Retired: ${item.retired} | Warranty: ${item.warranty} | Received: ${item.totalReceived}`;
+
    row.textContent =
     `${index+1}. ${item.componentName} — ${item.processType}. ${details}`;
+
    list.appendChild(row);
   });
+
   report.hidden = true;
   review.style.display = "block";
+
  }catch(error){
-  showMessage(document.getElementById("formStatus"),error.message,"err");
+
+  showMessage(
+   document.getElementById("formStatus"),
+   error.message,
+   "err"
+  );
  }
 });
 
@@ -487,174 +672,245 @@ document.getElementById("editButton").addEventListener("click",()=>{
 
 document.getElementById("backHome").addEventListener("click",()=>{
  report.hidden = true;
+ review.style.display = "none";
  home.hidden = false;
 });
 
+// ===============================
+// SUBMIT REPORTS TO GOOGLE SHEETS
+// ===============================
+
 document.getElementById("submitButton").addEventListener("click",async()=>{
+
  const button = document.getElementById("submitButton");
  const status = document.getElementById("submitStatus");
+
  button.disabled = true;
  button.textContent = "Submitting...";
  status.style.display = "none";
 
  try{
-  // Submit each component as an individual report row.
+
   for(let i=0;i<entries.length;i++){
+
    const response = await fetch("/api/submit",{
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify(entries[i])
    });
+
    const result = await response.json();
+
    if(!response.ok || !result.success){
-    throw new Error(`Component report ${i+1} was not confirmed. ${result.error || ""}`);
+    throw new Error(
+     `Component report ${i+1} was not confirmed. ${result.error || ""}`
+    );
    }
   }
 
-  showMessage(status,"All reports submitted successfully!","ok");
+  showMessage(
+   status,
+   "All reports submitted successfully!",
+   "ok"
+  );
+
   const message = entries.map(item=>
    `${item.role} Report\nTechnician: ${item.technicianName}\nComponent: ${item.componentName}\nProcess: ${item.processType}\nDate: ${item.reportDate}`
   ).join("\n\n");
+
   const copyButton = document.createElement("button");
   copyButton.className = "secondary";
   copyButton.textContent = "Copy WhatsApp Summary";
+
   copyButton.onclick = async()=>{
    await navigator.clipboard.writeText(message);
    copyButton.textContent = "Copied!";
   };
+
   status.appendChild(copyButton);
   button.textContent = "Submitted";
+
  }catch(error){
+
   showMessage(status,error.message,"err");
   button.disabled = false;
   button.textContent = "Try Again";
  }
 });
 
+// ===============================
+// TEAM LEAD LOGIN
+// ===============================
+
 const teamLeadPanel = document.getElementById("teamLeadPanel");
 const teamLeadDashboard = document.getElementById("teamLeadDashboard");
 const teamLeadStatus = document.getElementById("teamLeadStatus");
 
-document.getElementById("teamLeadLink").addEventListener("click", event => {
-  event.preventDefault();
-  teamLeadPanel.hidden = false;
-  teamLeadPanel.scrollIntoView({ behavior: "smooth" });
-  document.getElementById("teamLeadUsername").focus();
+document.getElementById("teamLeadLink").addEventListener("click",event=>{
+
+ event.preventDefault();
+
+ teamLeadDashboard.hidden = true;
+ teamLeadPanel.hidden = false;
+
+ teamLeadPanel.scrollIntoView({behavior:"smooth"});
+
+ document.getElementById("teamLeadUsername").focus();
 });
 
-document.getElementById("teamLeadLogin").addEventListener("click", async () => {
-  const username = document.getElementById("teamLeadUsername").value.trim();
-  const passwordInput = document.getElementById("teamLeadPassword");
-  const password = passwordInput.value;
+document.getElementById("teamLeadLogin").addEventListener("click",async()=>{
 
-  if (!username || !password) {
-    teamLeadStatus.textContent = "Please enter username and password.";
-    return;
+ const username =
+  document.getElementById("teamLeadUsername").value.trim();
+
+ const passwordInput =
+  document.getElementById("teamLeadPassword");
+
+ const password = passwordInput.value;
+
+ if(!username || !password){
+  teamLeadStatus.textContent =
+   "Please enter username and password.";
+  return;
+ }
+
+ const button = document.getElementById("teamLeadLogin");
+
+ button.disabled = true;
+ button.textContent = "Checking...";
+ teamLeadStatus.textContent = "";
+
+ try{
+
+  const response = await fetch("/api/team-lead",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({username,password})
+  });
+
+  const result = await response.json();
+
+  if(!response.ok || !result.success){
+   throw new Error(result.error || "Login failed.");
   }
 
-  const button = document.getElementById("teamLeadLogin");
-  button.disabled = true;
-  button.textContent = "Checking...";
-  teamLeadStatus.textContent = "";
+  passwordInput.value = "";
+  teamLeadPanel.hidden = true;
+  teamLeadDashboard.hidden = false;
 
-  try {
-    const response = await fetch("/api/team-lead", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password })
-    });
+  displayTeamLeadReports(
+   result.rtReports || [],
+   result.qtReports || []
+  );
 
-    const result = await response.json();
+  teamLeadDashboard.scrollIntoView({behavior:"smooth"});
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || "Login failed.");
-    }
+ }catch(error){
 
-    passwordInput.value = "";
-    teamLeadPanel.hidden = true;
-    teamLeadDashboard.hidden = false;
+  teamLeadStatus.textContent = error.message;
 
-    displayTeamLeadReports(result.rtReports || [], result.qtReports || []);
+ }finally{
 
-  } catch (error) {
-    teamLeadStatus.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Login";
-  }
+  button.disabled = false;
+  button.textContent = "Login";
+ }
 });
 
-function displayTeamLeadReports(rtReports, qtReports) {
-  document.getElementById("dashboardSummary").textContent =
-    "RT Reports: " + rtReports.length +
-    " | QT Reports: " + qtReports.length +
-    " | Total: " + (rtReports.length + qtReports.length);
+// ===============================
+// DASHBOARD
+// ===============================
 
-  renderReportTable("rtReportTable", rtReports);
-  renderReportTable("qtReportTable", qtReports);
+function displayTeamLeadReports(rtReports,qtReports){
+
+ document.getElementById("dashboardSummary").textContent =
+  "RT Reports: "+rtReports.length+
+  " | QT Reports: "+qtReports.length+
+  " | Total: "+(rtReports.length+qtReports.length);
+
+ renderReportTable("rtReportTable",rtReports);
+ renderReportTable("qtReportTable",qtReports);
 }
 
-function renderReportTable(containerId, reports) {
-  const container = document.getElementById(containerId);
-  container.replaceChildren();
+function renderReportTable(containerId,reports){
 
-  if (!reports.length) {
-    container.textContent = "No reports available.";
-    return;
-  }
+ const container = document.getElementById(containerId);
+ container.replaceChildren();
 
-  const table = document.createElement("table");
-  table.style.width = "100%";
-  table.style.borderCollapse = "collapse";
+ if(!reports.length){
+  container.textContent = "No reports available.";
+  return;
+ }
 
-  const headers = Object.keys(reports[0]);
-  const head = document.createElement("tr");
+ const table = document.createElement("table");
+ table.style.width = "100%";
+ table.style.borderCollapse = "collapse";
 
-  headers.forEach(header => {
-    const th = document.createElement("th");
-    th.textContent = header;
-    th.style.padding = "8px";
-    th.style.border = "1px solid #ddd";
-    head.appendChild(th);
+ const headers = Object.keys(reports[0]);
+ const thead = document.createElement("thead");
+ const head = document.createElement("tr");
+
+ headers.forEach(header=>{
+
+  const th = document.createElement("th");
+  th.textContent = header;
+  th.style.padding = "8px";
+  th.style.border = "1px solid #ddd";
+  head.appendChild(th);
+ });
+
+ thead.appendChild(head);
+ table.appendChild(thead);
+
+ const tbody = document.createElement("tbody");
+
+ reports.forEach(report=>{
+
+  const row = document.createElement("tr");
+
+  headers.forEach(header=>{
+
+   const td = document.createElement("td");
+   td.textContent =
+    report[header] == null ? "" : String(report[header]);
+
+   td.style.padding = "8px";
+   td.style.border = "1px solid #ddd";
+
+   row.appendChild(td);
   });
 
-  const thead = document.createElement("thead");
-  thead.appendChild(head);
-  table.appendChild(thead);
+  tbody.appendChild(row);
+ });
 
-  const tbody = document.createElement("tbody");
+ table.appendChild(tbody);
 
-  reports.forEach(report => {
-    const row = document.createElement("tr");
+ const wrapper = document.createElement("div");
+ wrapper.style.overflowX = "auto";
+ wrapper.appendChild(table);
 
-    headers.forEach(header => {
-      const td = document.createElement("td");
-      td.textContent = report[header] == null ? "" : String(report[header]);
-      td.style.padding = "8px";
-      td.style.border = "1px solid #ddd";
-      row.appendChild(td);
-    });
-
-    tbody.appendChild(row);
-  });
-
-  table.appendChild(tbody);
-
-  const wrapper = document.createElement("div");
-  wrapper.style.overflowX = "auto";
-  wrapper.appendChild(table);
-  container.appendChild(wrapper);
+ container.appendChild(wrapper);
 }
 
-document.getElementById("logoutTeamLead").addEventListener("click", () => {
-  teamLeadDashboard.hidden = true;
-  teamLeadPanel.hidden = false;
-  document.getElementById("teamLeadUsername").value = "";
-  document.getElementById("teamLeadPassword").value = "";
-  document.getElementById("dashboardSummary").textContent = "";
-  document.getElementById("rtReportTable").replaceChildren();
-  document.getElementById("qtReportTable").replaceChildren();
-  teamLeadStatus.textContent = "You have logged out.";
+// ===============================
+// TEAM LEAD LOGOUT
+// ===============================
+
+document.getElementById("logoutTeamLead").addEventListener("click",()=>{
+
+ teamLeadDashboard.hidden = true;
+ teamLeadPanel.hidden = true;
+
+ document.getElementById("teamLeadUsername").value = "";
+ document.getElementById("teamLeadPassword").value = "";
+
+ document.getElementById("dashboardSummary").textContent = "";
+
+ document.getElementById("rtReportTable").replaceChildren();
+ document.getElementById("qtReportTable").replaceChildren();
+
+ teamLeadStatus.textContent = "You have logged out.";
+
+ document.getElementById("home").scrollIntoView({behavior:"smooth"});
 });
 
 </script>
