@@ -83,7 +83,41 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 <div id="submitStatus"></div>
 </div>
 
-<footer>
+<!-- TEAM LEAD LOGIN -->
+<section class="card" id="teamLeadPanel">
+  <h2>Team Lead Login</h2>
+
+  <div class="grid">
+    <label>
+      Username
+      <input type="text" id="teamLeadUsername" placeholder="Enter username">
+    </label>
+
+    <label>
+      Password
+      <input type="password" id="teamLeadPassword" placeholder="Enter password">
+    </label>
+  </div>
+
+  <button class="primary" id="teamLeadLogin">Login</button>
+  <p id="teamLeadStatus" class="small" role="status"></p>
+</section>
+
+<!-- TEAM LEAD DASHBOARD -->
+<section class="card" id="teamLeadDashboard" hidden>
+  <h2>Team Lead Dashboard</h2>
+
+  <p id="dashboardSummary"></p>
+
+  <h3>RT Reports</h3>
+  <div id="rtReportTable"></div>
+
+  <h3>QT Reports</h3>
+  <div id="qtReportTable"></div>
+
+  <button class="secondary" id="logoutTeamLead">Logout</button>
+</section>
+ <footer>
 Team Lead? <a href="#" id="teamLeadLink">Team Lead Login</a>
 </footer>
 </main>
@@ -497,10 +531,132 @@ document.getElementById("submitButton").addEventListener("click",async()=>{
  }
 });
 
-document.getElementById("teamLeadLink").addEventListener("click",event=>{
- event.preventDefault();
- alert("Team Lead login will be activated after the secure backend is configured.");
+const teamLeadPanel = document.getElementById("teamLeadPanel");
+const teamLeadDashboard = document.getElementById("teamLeadDashboard");
+const teamLeadStatus = document.getElementById("teamLeadStatus");
+
+document.getElementById("teamLeadLink").addEventListener("click", event => {
+  event.preventDefault();
+  teamLeadPanel.hidden = false;
+  teamLeadPanel.scrollIntoView({ behavior: "smooth" });
+  document.getElementById("teamLeadUsername").focus();
 });
+
+document.getElementById("teamLeadLogin").addEventListener("click", async () => {
+  const username = document.getElementById("teamLeadUsername").value.trim();
+  const passwordInput = document.getElementById("teamLeadPassword");
+  const password = passwordInput.value;
+
+  if (!username || !password) {
+    teamLeadStatus.textContent = "Please enter username and password.";
+    return;
+  }
+
+  const button = document.getElementById("teamLeadLogin");
+  button.disabled = true;
+  button.textContent = "Checking...";
+  teamLeadStatus.textContent = "";
+
+  try {
+    const response = await fetch("/api/team-lead", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "Login failed.");
+    }
+
+    passwordInput.value = "";
+    teamLeadPanel.hidden = true;
+    teamLeadDashboard.hidden = false;
+
+    displayTeamLeadReports(result.rtReports || [], result.qtReports || []);
+
+  } catch (error) {
+    teamLeadStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Login";
+  }
+});
+
+function displayTeamLeadReports(rtReports, qtReports) {
+  document.getElementById("dashboardSummary").textContent =
+    "RT Reports: " + rtReports.length +
+    " | QT Reports: " + qtReports.length +
+    " | Total: " + (rtReports.length + qtReports.length);
+
+  renderReportTable("rtReportTable", rtReports);
+  renderReportTable("qtReportTable", qtReports);
+}
+
+function renderReportTable(containerId, reports) {
+  const container = document.getElementById(containerId);
+  container.replaceChildren();
+
+  if (!reports.length) {
+    container.textContent = "No reports available.";
+    return;
+  }
+
+  const table = document.createElement("table");
+  table.style.width = "100%";
+  table.style.borderCollapse = "collapse";
+
+  const headers = Object.keys(reports[0]);
+  const head = document.createElement("tr");
+
+  headers.forEach(header => {
+    const th = document.createElement("th");
+    th.textContent = header;
+    th.style.padding = "8px";
+    th.style.border = "1px solid #ddd";
+    head.appendChild(th);
+  });
+
+  const thead = document.createElement("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+
+  reports.forEach(report => {
+    const row = document.createElement("tr");
+
+    headers.forEach(header => {
+      const td = document.createElement("td");
+      td.textContent = report[header] == null ? "" : String(report[header]);
+      td.style.padding = "8px";
+      td.style.border = "1px solid #ddd";
+      row.appendChild(td);
+    });
+
+    tbody.appendChild(row);
+  });
+
+  table.appendChild(tbody);
+
+  const wrapper = document.createElement("div");
+  wrapper.style.overflowX = "auto";
+  wrapper.appendChild(table);
+  container.appendChild(wrapper);
+}
+
+document.getElementById("logoutTeamLead").addEventListener("click", () => {
+  teamLeadDashboard.hidden = true;
+  teamLeadPanel.hidden = false;
+  document.getElementById("teamLeadUsername").value = "";
+  document.getElementById("teamLeadPassword").value = "";
+  document.getElementById("dashboardSummary").textContent = "";
+  document.getElementById("rtReportTable").replaceChildren();
+  document.getElementById("qtReportTable").replaceChildren();
+  teamLeadStatus.textContent = "You have logged out.";
+});
+
 </script>
 </body>
 </html>
