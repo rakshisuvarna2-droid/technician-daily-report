@@ -33,7 +33,11 @@ h3{font-size:17px;color:#174ea6;margin-top:22px;border-top:1px solid #e5e7eb;pad
 .ok{display:block!important;background:#dcfce7;color:#166534;padding:12px}
 .err{display:block!important;background:#fee2e2;color:#991b1b;padding:12px}
 #review{display:none}
-.reviewrow{padding:12px;border-bottom:1px solid #e2e8f0}
+.reviewrow{padding:12px;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}
+.metric{border:1px solid #dbe3ed;border-radius:10px;padding:10px;margin-top:12px}
+.metric h4{margin:0 0 8px;color:#174ea6;font-size:14px}
+.metric label{margin-top:8px}
+.section-heading{grid-column:1/-1;font-size:15px;color:#174ea6;font-weight:bold;margin-top:15px;padding-top:12px;border-top:1px solid #e5e7eb}
 footer{text-align:center;margin:30px 0;color:#64748b;font-size:13px}
 footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 [hidden]{display:none!important}
@@ -43,6 +47,7 @@ table{font-size:13px}
  .card{padding:15px}
  .grid{grid-template-columns:1fr}
  h1{font-size:22px}
+ .section-heading{grid-column:1}
 }
 </style>
 </head>
@@ -93,7 +98,6 @@ autocomplete="off">
 <div id="submitStatus"></div>
 </div>
 
-<!-- TEAM LEAD LOGIN -->
 <section class="card" id="teamLeadPanel" hidden>
 <h2>Team Lead Login</h2>
 <label>Username</label>
@@ -104,17 +108,13 @@ autocomplete="off">
 <p id="teamLeadStatus" class="small" role="status"></p>
 </section>
 
-<!-- TEAM LEAD DASHBOARD -->
 <section class="card" id="teamLeadDashboard" hidden>
 <h2>Team Lead Dashboard</h2>
 <p id="dashboardSummary"></p>
-
 <h3>RT Reports</h3>
 <div id="rtReportTable"></div>
-
 <h3>QT Reports</h3>
 <div id="qtReportTable"></div>
-
 <button class="secondary" id="logoutTeamLead">Logout</button>
 </section>
 
@@ -281,6 +281,25 @@ const components = [
 ];
 
 // ===============================
+// QT CATEGORY CONFIGURATION
+// ===============================
+
+const qtStandardCategories = [
+ {label:"Total Received",key:"totalReceived"},
+ {label:"False Issue",key:"falseIssue"},
+ {label:"Send to Vendor",key:"sendToVendor"},
+ {label:"Recircle Service",key:"recircleService"},
+ {label:"Retired",key:"retired"},
+ {label:"Warranty",key:"warranty"}
+];
+
+const qtMotorCategories = [
+ {label:"False Issue",key:"motorFalseIssue"},
+ {label:"Vendor Repaired",key:"vendorRepaired"},
+ {label:"RLM Repaired",key:"rlmRepaired"}
+];
+
+// ===============================
 // ELEMENTS AND STATE
 // ===============================
 
@@ -296,6 +315,7 @@ const reportDate = document.getElementById("reportDate");
 let currentRole = "";
 let entries = [];
 let activeTechnicianNames = [];
+let componentCounter = 0;
 
 function today(){
  const d = new Date();
@@ -342,6 +362,11 @@ function startRole(role){
  entriesBox.innerHTML = "";
 
  document.getElementById("formStatus").style.display = "none";
+ document.getElementById("submitStatus").style.display = "none";
+
+ const submitButton = document.getElementById("submitButton");
+ submitButton.disabled = false;
+ submitButton.textContent = "Submit All Reports";
 
  addEntry();
 }
@@ -363,7 +388,7 @@ document.querySelectorAll("[data-role]").forEach(button=>{
 });
 
 // ===============================
-// NUMBER FIELDS
+// NUMBER FIELD
 // ===============================
 
 function field(label,name){
@@ -374,10 +399,52 @@ function field(label,name){
 }
 
 // ===============================
-// ADD COMPONENT REPORT
+// QT CATEGORY DISPLAY
 // ===============================
 
-let componentCounter = 0;
+function createQtCategoryFields(categories){
+
+ return categories.map(category=>`
+  <div class="metric">
+   <h4>${category.label}</h4>
+   ${field("Pass",category.key+"Pass")}
+   ${field("Fail",category.key+"Fail")}
+  </div>
+ `).join("");
+}
+
+function isMotorComponent(componentName){
+ return /motor/i.test(componentName);
+}
+
+function updateQtFields(div){
+
+ const componentInput = div.querySelector('[name="componentName"]');
+ const component = components.find(
+  c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
+ );
+
+ const standardBox = div.querySelector("[data-standard-fields]");
+ const motorSection = div.querySelector("[data-motor-section]");
+ const motorBox = div.querySelector("[data-motor-fields]");
+
+ standardBox.innerHTML = createQtCategoryFields(qtStandardCategories);
+
+ if(component && isMotorComponent(component)){
+
+  motorSection.hidden = false;
+  motorBox.innerHTML = createQtCategoryFields(qtMotorCategories);
+
+ }else{
+
+  motorSection.hidden = true;
+  motorBox.innerHTML = "";
+ }
+}
+
+// ===============================
+// ADD COMPONENT REPORT
+// ===============================
 
 function addEntry(){
 
@@ -412,7 +479,17 @@ function addEntry(){
  <option>Without Process</option>
  </select>
 
- <div class="grid" data-fields></div>
+ <div data-qt-fields hidden>
+  <div class="section-heading">Standard Categories</div>
+  <div data-standard-fields></div>
+
+  <div data-motor-section hidden>
+   <div class="section-heading">Motor-Only Categories</div>
+   <div data-motor-fields></div>
+  </div>
+ </div>
+
+ <div class="grid" data-rt-fields></div>
 
  <button type="button" class="danger remove">
  Remove This Component
@@ -428,37 +505,32 @@ function addEntry(){
   datalist.appendChild(option);
  });
 
- // Accept only an existing component name.
- componentInput.addEventListener("change",()=>{
+ function validateComponent(){
   const match = components.find(
    c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
   );
+
   componentInput.value = match || "";
- });
 
- componentInput.addEventListener("blur",()=>{
-  const match = components.find(
-   c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
-  );
-  if(match) componentInput.value = match;
- });
+  if(currentRole === "QT"){
+   updateQtFields(div);
+  }
+ }
 
- const fields = div.querySelector("[data-fields]");
+ componentInput.addEventListener("change",validateComponent);
+ componentInput.addEventListener("blur",validateComponent);
+
+ const qtFields = div.querySelector("[data-qt-fields]");
+ const rtFields = div.querySelector("[data-rt-fields]");
 
  if(currentRole === "QT"){
 
-  fields.innerHTML =
-   field("Total Attempt","totalAttempt")+
-   field("Total QC Pass","totalQcPass")+
-   field("Total QC Fail","totalQcFail")+
-   `<div>
-    <label>Pass Rate</label>
-    <input class="readonly" name="passRate" readonly>
-   </div>`;
+  qtFields.hidden = false;
+  updateQtFields(div);
 
  }else{
 
-  fields.innerHTML =
+  rtFields.innerHTML =
    field("Total Attempted","totalAttempted")+
    field("False Issue","falseIssue")+
    field("Sent to Vendor","sentToVendor")+
@@ -493,20 +565,13 @@ function addEntry(){
 // ===============================
 
 function numberValue(div,name){
- return Number(div.querySelector(`[name="${name}"]`).value || 0);
+ const input = div.querySelector(`[name="${name}"]`);
+ return input ? Number(input.value || 0) : 0;
 }
 
 function calculate(div){
 
- if(currentRole === "QT"){
-
-  const total = numberValue(div,"totalAttempt");
-  const pass = numberValue(div,"totalQcPass");
-
-  div.querySelector('[name="passRate"]').value =
-   total > 0 ? (pass/total*100).toFixed(2)+"%" : "";
-
- }else{
+ if(currentRole === "RT"){
 
   const total =
    numberValue(div,"falseIssue")+
@@ -529,8 +594,37 @@ function renumber(){
 document.getElementById("addEntry").addEventListener("click",addEntry);
 
 // ===============================
-// COLLECT REPORTS
+// VALIDATE AND COLLECT REPORTS
 // ===============================
+
+function validateNumberFields(div,names,index){
+
+ const values = {};
+
+ names.forEach(fieldName=>{
+
+  const input = div.querySelector(`[name="${fieldName}"]`);
+
+  if(!input){
+   throw new Error(
+    `Missing field ${fieldName} in Component Report ${index+1}.`
+   );
+  }
+
+  if(input.value === "" ||
+     !Number.isInteger(Number(input.value)) ||
+     Number(input.value)<0){
+
+   throw new Error(
+    `Enter a valid whole number for ${fieldName} in Component Report ${index+1}.`
+   );
+  }
+
+  values[fieldName] = Number(input.value);
+ });
+
+ return values;
+}
 
 function collectReports(){
 
@@ -550,6 +644,7 @@ function collectReports(){
  [...entriesBox.children].forEach((div,index)=>{
 
   const componentInput = div.querySelector('[name="componentName"]');
+
   const component = components.find(
    c => c.toLowerCase() === componentInput.value.trim().toLowerCase()
   );
@@ -573,42 +668,52 @@ function collectReports(){
    submittedAt:new Date().toISOString()
   };
 
-  const numericNames = currentRole === "QT"
-   ? ["totalAttempt","totalQcPass","totalQcFail"]
-   : ["totalAttempted","falseIssue","sentToVendor","recircleService","retired","warranty"];
-
-  numericNames.forEach(fieldName=>{
-
-   const input = div.querySelector(`[name="${fieldName}"]`);
-
-   if(input.value === "" ||
-      !Number.isInteger(Number(input.value)) ||
-      Number(input.value)<0){
-
-    throw new Error(
-     `Enter a valid whole number for ${fieldName} in Component Report ${index+1}.`
-    );
-   }
-
-   item[fieldName] = Number(input.value);
-  });
-
   if(currentRole === "QT"){
 
-   if(item.totalAttempt <= 0){
-    throw new Error("Total Attempt must be greater than zero.");
-   }
+   const standardNames = qtStandardCategories.flatMap(category=>[
+    category.key+"Pass",
+    category.key+"Fail"
+   ]);
 
-   if(item.totalQcPass + item.totalQcFail !== item.totalAttempt){
-    throw new Error(
-     `QC Pass + QC Fail must equal Total Attempt in Component Report ${index+1}.`
+   const motorNames = qtMotorCategories.flatMap(category=>[
+    category.key+"Pass",
+    category.key+"Fail"
+   ]);
+
+   Object.assign(
+    item,
+    validateNumberFields(div,standardNames,index)
+   );
+
+   if(isMotorComponent(component)){
+
+    item.isMotorComponent = true;
+
+    Object.assign(
+     item,
+     validateNumberFields(div,motorNames,index)
     );
-   }
 
-   item.passRate =
-    (item.totalQcPass/item.totalAttempt*100).toFixed(2);
+   }else{
+
+    item.isMotorComponent = false;
+   }
 
   }else{
+
+   const rtNames = [
+    "totalAttempted",
+    "falseIssue",
+    "sentToVendor",
+    "recircleService",
+    "retired",
+    "warranty"
+   ];
+
+   Object.assign(
+    item,
+    validateNumberFields(div,rtNames,index)
+   );
 
    item.totalReceived =
     item.falseIssue+
@@ -628,6 +733,37 @@ function collectReports(){
 // REVIEW REPORTS
 // ===============================
 
+function buildReviewDetails(item){
+
+ if(item.role === "QT"){
+
+  const details = [];
+
+  qtStandardCategories.forEach(category=>{
+   details.push(
+    `${category.label}: Pass ${item[category.key+"Pass"]}, Fail ${item[category.key+"Fail"]}`
+   );
+  });
+
+  if(item.isMotorComponent){
+
+   details.push("MOTOR CATEGORIES:");
+
+   qtMotorCategories.forEach(category=>{
+    details.push(
+     `${category.label}: Pass ${item[category.key+"Pass"]}, Fail ${item[category.key+"Fail"]}`
+    );
+   });
+  }
+
+  return details.join(" | ");
+
+ }else{
+
+  return `Attempted: ${item.totalAttempted} | False: ${item.falseIssue} | Vendor: ${item.sentToVendor} | Recircle: ${item.recircleService} | Retired: ${item.retired} | Warranty: ${item.warranty} | Received: ${item.totalReceived}`;
+ }
+}
+
 document.getElementById("reviewButton").addEventListener("click",()=>{
 
  try{
@@ -642,12 +778,8 @@ document.getElementById("reviewButton").addEventListener("click",()=>{
    const row = document.createElement("div");
    row.className = "reviewrow";
 
-   const details = currentRole === "QT"
-    ? `Attempt: ${item.totalAttempt} | Pass: ${item.totalQcPass} | Fail: ${item.totalQcFail} | Pass Rate: ${item.passRate}%`
-    : `Attempted: ${item.totalAttempted} | False: ${item.falseIssue} | Vendor: ${item.sentToVendor} | Recircle: ${item.recircleService} | Retired: ${item.retired} | Warranty: ${item.warranty} | Received: ${item.totalReceived}`;
-
    row.textContent =
-    `${index+1}. ${item.componentName} — ${item.processType}. ${details}`;
+    `${index+1}. ${item.componentName} — ${item.processType}. ${buildReviewDetails(item)}`;
 
    list.appendChild(row);
   });
@@ -677,7 +809,7 @@ document.getElementById("backHome").addEventListener("click",()=>{
 });
 
 // ===============================
-// SUBMIT REPORTS TO GOOGLE SHEETS
+// SUBMIT REPORTS
 // ===============================
 
 document.getElementById("submitButton").addEventListener("click",async()=>{
@@ -699,7 +831,13 @@ document.getElementById("submitButton").addEventListener("click",async()=>{
     body:JSON.stringify(entries[i])
    });
 
-   const result = await response.json();
+   let result;
+
+   try{
+    result = await response.json();
+   }catch{
+    throw new Error("The server returned an invalid response.");
+   }
 
    if(!response.ok || !result.success){
     throw new Error(
@@ -715,7 +853,7 @@ document.getElementById("submitButton").addEventListener("click",async()=>{
   );
 
   const message = entries.map(item=>
-   `${item.role} Report\nTechnician: ${item.technicianName}\nComponent: ${item.componentName}\nProcess: ${item.processType}\nDate: ${item.reportDate}`
+   `${item.role} Report\nTechnician: ${item.technicianName}\nComponent: ${item.componentName}\nProcess: ${item.processType}\nDate: ${item.reportDate}\n${buildReviewDetails(item)}`
   ).join("\n\n");
 
   const copyButton = document.createElement("button");
@@ -723,8 +861,12 @@ document.getElementById("submitButton").addEventListener("click",async()=>{
   copyButton.textContent = "Copy WhatsApp Summary";
 
   copyButton.onclick = async()=>{
-   await navigator.clipboard.writeText(message);
-   copyButton.textContent = "Copied!";
+   try{
+    await navigator.clipboard.writeText(message);
+    copyButton.textContent = "Copied!";
+   }catch{
+    copyButton.textContent = "Copy not available";
+   }
   };
 
   status.appendChild(copyButton);
