@@ -221,7 +221,29 @@ placeholder="Search technician name..." autocomplete="off">
 
    <section class="lead-view" id="leadViewComponents" hidden>
     <h3>Component-Wise Analysis</h3>
-    <div class="dashboard-placeholder">This section will show component performance with Day, Week and Month filters, including attempted, received, vendor, recircle, retired, warranty and QT quality figures.</div>
+    <p class="dashboard-note">Compare RT workload, repair outcomes and QT quality results by component. Choose Day, Week or Month and select a date within the period.</p>
+    <div class="filters">
+     <div><label for="componentPeriod">Analysis Period</label><select id="componentPeriod"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></div>
+     <div><label for="componentAnchorDate">Select Date</label><input type="date" id="componentAnchorDate"></div>
+     <div><label for="componentNameFilter">Component Search</label><input type="text" id="componentNameFilter" placeholder="Search component"></div>
+    </div>
+    <div class="dashboard-toolbar">
+     <div><button type="button" class="secondary" id="resetComponentAnalysis">Reset</button></div>
+     <div><button type="button" class="secondary" id="refreshComponentAnalysis">Refresh Analysis</button></div>
+    </div>
+    <p id="componentPeriodLabel" class="dashboard-note"></p>
+    <div class="dashboard-metrics">
+     <div class="dashboard-metric"><span>Components Found</span><strong id="componentCount">0</strong></div>
+     <div class="dashboard-metric"><span>RT Reports</span><strong id="componentRTReports">0</strong></div>
+     <div class="dashboard-metric"><span>RT Attempted</span><strong id="componentRTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>RT Received</span><strong id="componentRTReceived">0</strong></div>
+     <div class="dashboard-metric"><span>QT Attempted</span><strong id="componentQTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>QT Pass Rate</span><strong id="componentQTPassRate">0.00%</strong></div>
+    </div>
+    <h4>RT Component Results</h4>
+    <div id="componentRTTable" class="table-wrap"></div>
+    <h4>QT Component Quality</h4>
+    <div id="componentQTTable" class="table-wrap"></div>
    </section>
 
    <section class="lead-view" id="leadViewHistory" hidden>
@@ -1203,6 +1225,78 @@ document.getElementById("refreshTechPerf").addEventListener("click",async()=>{
   renderTechnicianPerformance();
  }catch(error){alert(error.message);}
 });
+
+
+// ========================================
+// COMPONENT-WISE ANALYSIS (DAY / WEEK / MONTH)
+// ========================================
+
+function componentAnalysisRange(){
+ const anchor=document.getElementById("componentAnchorDate").value||today();
+ const mode=document.getElementById("componentPeriod").value;
+ const selected=new Date(anchor+"T00:00:00");
+ let start=new Date(selected),end=new Date(selected);
+ if(mode==="week"){
+  const weekday=(selected.getDay()+6)%7;
+  start.setDate(selected.getDate()-weekday);
+  end=new Date(start);end.setDate(start.getDate()+6);
+ }else if(mode==="month"){
+  start=new Date(selected.getFullYear(),selected.getMonth(),1);
+  end=new Date(selected.getFullYear(),selected.getMonth()+1,0);
+ }
+ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+ return {from:iso(start),to:iso(end),mode};
+}
+
+function renderComponentTable(containerId,headers,rows,emptyMessage){
+ const container=document.getElementById(containerId);
+ container.replaceChildren();
+ if(!rows.length){container.textContent=emptyMessage;return;}
+ const table=document.createElement("table");
+ const thead=document.createElement("thead"),head=document.createElement("tr");
+ headers.forEach(label=>{const th=document.createElement("th");th.textContent=label;head.appendChild(th);});
+ thead.appendChild(head);table.appendChild(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(values=>{const tr=document.createElement("tr");values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});tbody.appendChild(tr);});
+ table.appendChild(tbody);container.appendChild(table);
+}
+
+function renderComponentAnalysis(){
+ const range=componentAnalysisRange();
+ const search=document.getElementById("componentNameFilter").value.trim().toLowerCase();
+ const inRange=item=>{const d=reportDateValue(item);return d>=range.from&&d<=range.to;};
+ const rt=(dashboardReports.RT||[]).filter(inRange);
+ const qt=(dashboardReports.QT||[]).filter(inRange);
+ const byComponent=new Map();
+ const getComponent=item=>{
+  const name=String(valueOf(item,"Component Name","componentName")||"").trim();
+  if(!name)return null;
+  if(!byComponent.has(name))byComponent.set(name,{name,rtReports:0,rtAttempted:0,rtReceived:0,falseIssue:0,vendor:0,recircle:0,retired:0,warranty:0,qtReports:0,qtAttempted:0,qtPass:0,qtFail:0});
+  return byComponent.get(name);
+ };
+ rt.forEach(item=>{const c=getComponent(item);if(!c)return;c.rtReports++;c.rtAttempted+=numericReportValue(item,"Total Attempted","totalAttempted");c.rtReceived+=numericReportValue(item,"Total Received","totalReceived");c.falseIssue+=numericReportValue(item,"False Issue","falseIssue");c.vendor+=numericReportValue(item,"Sent to Vendor","sentToVendor");c.recircle+=numericReportValue(item,"Recircle Service","recircleService");c.retired+=numericReportValue(item,"Retired","retired");c.warranty+=numericReportValue(item,"Warranty","warranty");});
+ qt.forEach(item=>{const c=getComponent(item);if(!c)return;c.qtReports++;c.qtAttempted+=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");c.qtPass+=numericReportValue(item,"Grand Total Pass","grandTotalPass");c.qtFail+=numericReportValue(item,"Grand Total Fail","grandTotalFail");});
+ const all=[...byComponent.values()].filter(c=>!search||c.name.toLowerCase().includes(search));
+ const rtRows=all.filter(c=>c.rtReports).sort((a,b)=>b.rtAttempted-a.rtAttempted||a.name.localeCompare(b.name));
+ const qtRows=all.filter(c=>c.qtReports).sort((a,b)=>b.qtAttempted-a.qtAttempted||a.name.localeCompare(b.name));
+ const totalRT=rtRows.reduce((s,c)=>s+c.rtReports,0),attemptedRT=rtRows.reduce((s,c)=>s+c.rtAttempted,0),receivedRT=rtRows.reduce((s,c)=>s+c.rtReceived,0);
+ const attemptedQT=qtRows.reduce((s,c)=>s+c.qtAttempted,0),passQT=qtRows.reduce((s,c)=>s+c.qtPass,0);
+ document.getElementById("componentCount").textContent=all.length;
+ document.getElementById("componentRTReports").textContent=totalRT;
+ document.getElementById("componentRTAttempted").textContent=attemptedRT;
+ document.getElementById("componentRTReceived").textContent=receivedRT;
+ document.getElementById("componentQTAttempted").textContent=attemptedQT;
+ document.getElementById("componentQTPassRate").textContent=(attemptedQT?passQT/attemptedQT*100:0).toFixed(2)+"%";
+ const label=range.mode==="day"?`Day: ${range.from}`:range.mode==="week"?`Week: ${range.from} to ${range.to}`:`Month: ${range.from.slice(0,7)}`;
+ document.getElementById("componentPeriodLabel").textContent=`Showing reports for ${label}`;
+ renderComponentTable("componentRTTable",["Component","Reports","Attempted","Received","False Issue","Sent to Vendor","Recircle Service","Retired","Warranty"],rtRows.map(c=>[c.name,c.rtReports,c.rtAttempted,c.rtReceived,c.falseIssue,c.vendor,c.recircle,c.retired,c.warranty]),"No RT component reports found for this period.");
+ renderComponentTable("componentQTTable",["Component","Reports","Attempted","Pass","Fail","Pass Rate"],qtRows.map(c=>[c.name,c.qtReports,c.qtAttempted,c.qtPass,c.qtFail,(c.qtAttempted?c.qtPass/c.qtAttempted*100:0).toFixed(2)+"%"]),"No QT component reports found for this period.");
+}
+
+document.getElementById("componentAnchorDate").value=today();
+["componentPeriod","componentAnchorDate","componentNameFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="componentNameFilter"?"input":"change",renderComponentAnalysis));
+document.getElementById("resetComponentAnalysis").addEventListener("click",()=>{document.getElementById("componentPeriod").value="day";document.getElementById("componentAnchorDate").value=today();document.getElementById("componentNameFilter").value="";renderComponentAnalysis();});
+document.getElementById("refreshComponentAnalysis").addEventListener("click",async()=>{try{const result=await teamLeadRequest("getDashboardData");dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};displayDailySummary();displayTeamLeadReports();renderComponentAnalysis();}catch(error){alert(error.message);}});
 
 // ========================================
 // DASHBOARD FILTERING
