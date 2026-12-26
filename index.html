@@ -101,16 +101,7 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 <h1>Technician Daily Reporting</h1>
 <p class="subtitle">RT & QT Technician Daily Work Report</p>
 
-<div id="portalHome" class="card">
- <h3>Choose Your Dashboard</h3>
- <p class="subtitle">Select the workspace you need.</p>
- <div class="roles">
-  <button type="button" class="role" id="openTechnicianDashboard">Technician Dashboard</button>
-  <button type="button" class="role" id="openTeamLeadDashboard">Team Lead Dashboard</button>
- </div>
-</div>
-
-<div id="home" class="card" hidden>
+<div id="home" class="card">
 <h3>Select Your Team</h3>
 <div class="roles">
 <button class="role" data-role="RT">RT Technician</button>
@@ -266,7 +257,7 @@ placeholder="Search technician name..." autocomplete="off">
 </div>
 </div>
 
-<footer>RT & QT Operations Reporting</footer>
+<footer>RT & QT Operations Reporting · <a href="#" id="teamLeadLoginLink">Team Lead Login</a></footer>
 
 </main>
 
@@ -461,31 +452,19 @@ let teamLeadCredentials=null;
 let dashboardReports={RT:[],QT:[]};
 let editingReport=null;
 
-const portalHome=document.getElementById("portalHome");
 const TEAM_LEAD_SESSION_KEY="rtqtTeamLeadSession";
 const TEAM_LEAD_VIEW_KEY="rtqtTeamLeadView";
+const TEAM_LEAD_SESSION_LENGTH=24*60*60*1000;
 
-document.getElementById("openTechnicianDashboard").addEventListener("click",()=>{
- portalHome.hidden=true;
- home.hidden=false;
- home.scrollIntoView({behavior:"smooth",block:"start"});
-});
-document.getElementById("openTeamLeadDashboard").addEventListener("click",()=>{
- portalHome.hidden=true;
- teamLeadPanel.hidden=false;
+document.getElementById("teamLeadLoginLink").addEventListener("click",event=>{
+ event.preventDefault();
+ home.hidden=true;
+ report.hidden=true;
+ review.hidden=true;
  teamLeadDashboard.hidden=true;
+ teamLeadPanel.hidden=false;
  teamLeadPanel.scrollIntoView({behavior:"smooth",block:"start"});
  document.getElementById("teamLeadUsername").focus();
-});
-document.getElementById("backPortal").addEventListener("click",()=>{
- home.hidden=true;
- portalHome.hidden=false;
- portalHome.scrollIntoView({behavior:"smooth",block:"start"});
-});
-document.getElementById("backFromTeamLeadLogin").addEventListener("click",()=>{
- teamLeadPanel.hidden=true;
- portalHome.hidden=false;
- portalHome.scrollIntoView({behavior:"smooth",block:"start"});
 });
 
 function today(){
@@ -932,6 +911,29 @@ const message = ["RT", "QT"].map(role => {
    }
   };
   status.appendChild(copyButton);
+
+  const mainMenuButton=document.createElement("button");
+  mainMenuButton.type="button";
+  mainMenuButton.className="secondary";
+  mainMenuButton.textContent="Back to Main Menu";
+  mainMenuButton.addEventListener("click",()=>{
+   report.hidden=true;
+   review.hidden=true;
+   teamLeadPanel.hidden=true;
+   home.hidden=false;
+   entriesBox.replaceChildren();
+   entries=[];
+   currentRole="";
+   technicianSearch.value="";
+   technician.value="";
+   reportDate.value=today();
+   button.disabled=false;
+   button.textContent="Submit All Reports";
+   status.replaceChildren();
+   status.style.display="none";
+   home.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  status.appendChild(mainMenuButton);
   button.textContent="Submitted";
  }catch(error){
   showMessage(status,error.message,"err");
@@ -948,8 +950,25 @@ const teamLeadPanel=document.getElementById("teamLeadPanel");
 const teamLeadDashboard=document.getElementById("teamLeadDashboard");
 const teamLeadStatus=document.getElementById("teamLeadStatus");
 
+function clearTeamLeadSession(){
+ clearTeamLeadSession();
+}
+
+function teamLeadSessionExpired(){
+ let saved=null;
+ try{saved=JSON.parse(sessionStorage.getItem(TEAM_LEAD_SESSION_KEY)||"null");}catch(error){}
+ return !saved || !saved.expiresAt || Date.now()>=Number(saved.expiresAt);
+}
+
 async function teamLeadRequest(action,extra={}){
  if(!teamLeadCredentials)throw new Error("Please log in again.");
+ if(teamLeadSessionExpired()){
+  clearTeamLeadSession();
+  teamLeadDashboard.hidden=true;
+  teamLeadPanel.hidden=false;
+  teamLeadStatus.textContent="Your 24-hour Team Lead session has expired. Please log in again.";
+  throw new Error("Your 24-hour Team Lead session has expired. Please log in again.");
+ }
 
  const response=await fetch("/api/team-lead",{
   method:"POST",
@@ -985,11 +1004,14 @@ document.getElementById("teamLeadLogin").addEventListener("click",async()=>{
 
  try{
   teamLeadCredentials={username,password};
+  sessionStorage.setItem(TEAM_LEAD_SESSION_KEY,JSON.stringify({
+   username,password,expiresAt:Date.now()+TEAM_LEAD_SESSION_LENGTH
+  }));
   const result=await teamLeadRequest("getDashboardData");
-
-  sessionStorage.setItem(TEAM_LEAD_SESSION_KEY,JSON.stringify({username,password}));
+  sessionStorage.setItem(TEAM_LEAD_SESSION_KEY,JSON.stringify({
+   username,password,expiresAt:Date.now()+TEAM_LEAD_SESSION_LENGTH
+  }));
   document.getElementById("teamLeadPassword").value="";
-  portalHome.hidden=true;
   home.hidden=true;
   teamLeadPanel.hidden=true;
   teamLeadDashboard.hidden=false;
@@ -1000,7 +1022,7 @@ document.getElementById("teamLeadLogin").addEventListener("click",async()=>{
   switchLeadView(sessionStorage.getItem(TEAM_LEAD_VIEW_KEY)||"overview");
   teamLeadDashboard.scrollIntoView({behavior:"smooth"});
  }catch(error){
-  teamLeadCredentials=null;
+  clearTeamLeadSession();
   teamLeadStatus.textContent=error.message;
  }finally{
   button.disabled=false;
@@ -1420,10 +1442,7 @@ async function deleteReport(item,role){
 // ========================================
 
 document.getElementById("logoutTeamLead").addEventListener("click",()=>{
- teamLeadCredentials=null;
- dashboardReports={RT:[],QT:[]};
- sessionStorage.removeItem(TEAM_LEAD_SESSION_KEY);
- sessionStorage.removeItem(TEAM_LEAD_VIEW_KEY);
+ clearTeamLeadSession();
 
  teamLeadDashboard.hidden=true;
  teamLeadPanel.hidden=true;
@@ -1437,9 +1456,8 @@ document.getElementById("logoutTeamLead").addEventListener("click",()=>{
  document.getElementById("qtReportTable").replaceChildren();
 
  teamLeadStatus.textContent="You have logged out.";
- portalHome.hidden=false;
- home.hidden=true;
- portalHome.scrollIntoView({behavior:"smooth"});
+ home.hidden=false;
+ home.scrollIntoView({behavior:"smooth"});
 });
 
 // Restore the Team Lead workspace after a page refresh in this browser tab.
@@ -1453,10 +1471,18 @@ document.getElementById("logoutTeamLead").addEventListener("click",()=>{
  }
  if(!saved||!saved.username||!saved.password)return;
 
+ if(!saved.expiresAt||Date.now()>=Number(saved.expiresAt)){
+  clearTeamLeadSession();
+  home.hidden=true;
+  teamLeadDashboard.hidden=true;
+  teamLeadPanel.hidden=false;
+  teamLeadStatus.textContent="Your 24-hour Team Lead session has expired. Please log in again.";
+  return;
+ }
+
  try{
   teamLeadCredentials=saved;
   const result=await teamLeadRequest("getDashboardData");
-  portalHome.hidden=true;
   home.hidden=true;
   teamLeadPanel.hidden=true;
   teamLeadDashboard.hidden=false;
@@ -1468,9 +1494,9 @@ document.getElementById("logoutTeamLead").addEventListener("click",()=>{
   teamLeadCredentials=null;
   sessionStorage.removeItem(TEAM_LEAD_SESSION_KEY);
   sessionStorage.removeItem(TEAM_LEAD_VIEW_KEY);
-  portalHome.hidden=false;
+  home.hidden=true;
   teamLeadDashboard.hidden=true;
-  teamLeadPanel.hidden=true;
+  teamLeadPanel.hidden=false;
   teamLeadStatus.textContent="Your Team Lead session has expired. Please log in again.";
  }
 })();
