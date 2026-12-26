@@ -611,15 +611,14 @@ function collectReports(){
   if(!component)throw new Error(`Please select a valid component in Component Report ${index+1}.`);
   if(!process)throw new Error(`Please select Process Type in Component Report ${index+1}.`);
 
-  const item={
-   role:currentRole,
-   reportDate:date,
-   technicianName:name,
-   componentName:component,
-   processType:process,
-   submittedAt:new Date().toISOString()
-  };
-
+ const item={
+ role:currentRole,
+ reportingDate:date,
+ technicianName:name,
+ componentName:component,
+ processType:process,
+ submittedAt:new Date().toISOString()
+};
   if(currentRole==="QT"){
    const names=qtCategories.flatMap(c=>[
     c.key+"Attempted",c.key+"Pass",c.key+"Fail"
