@@ -653,23 +653,48 @@ function collectReports(){
 // ========================================
 
 
-function buildReviewDetails(item){
- if(item.role==="QT"){
-  const categories = qtCategories
-   .map(c => {
-    const attempted = Number(item[c.key+"Attempted"] || 0);
-    const pass = Number(item[c.key+"Pass"] || 0);
-    const fail = Number(item[c.key+"Fail"] || 0);
 
-    if(attempted === 0 && pass === 0 && fail === 0) return "";
+function buildReviewDetails(item) {
+  if (item.role === "QT") {
+    const categories = qtCategories
+      .map(c => {
+        const attempted = Number(item[c.key + "Attempted"] || 0);
+        const pass = Number(item[c.key + "Pass"] || 0);
+        const fail = Number(item[c.key + "Fail"] || 0);
 
-    return `${c.label}: Attempted ${attempted}, Pass ${pass}, Fail ${fail}`;
-   })
-   .filter(Boolean);
+        if (attempted === 0 && pass === 0 && fail === 0) {
+          return "";
+        }
 
-  return categories.join(" | ") +
-   ` | Grand Total: ${item.grandTotalAttempted} attempted, ${item.grandTotalPass} pass, ${item.grandTotalFail} fail | Pass Rate: ${Number(item.passRate).toFixed(2)}% | Fail Rate: ${Number(item.failRate).toFixed(2)}%`;
- }
+        return `${c.label}: Attempted ${attempted}, Pass ${pass}, Fail ${fail}`;
+      })
+      .filter(Boolean);
+
+    return categories.join(" | ") +
+      ` | Grand Total: ${item.grandTotalAttempted} attempted, ${item.grandTotalPass} pass, ${item.grandTotalFail} fail | Pass Rate: ${Number(item.passRate).toFixed(2)}% | Fail Rate: ${Number(item.failRate).toFixed(2)}%`;
+  }
+
+  const fields = [
+    ["Attempted", item.totalAttempted],
+    ["False", item.falseIssue],
+    ["Vendor", item.sentToVendor],
+    ["Recircle", item.recircleService],
+    ["Retired", item.retired],
+    ["Warranty", item.warranty],
+    ["Received", item.totalReceived]
+  ];
+
+  return fields
+    .filter(([label, value]) =>
+      value !== undefined &&
+      value !== null &&
+      value !== "" &&
+      Number(value) !== 0
+    )
+    .map(([label, value]) => `${label}: ${value}`)
+    .join(" | ");
+}
+
 
  const fields = [
   ["Attempted", item.totalAttempted],
@@ -782,7 +807,7 @@ const message = ["RT", "QT"].map(role => {
  reports.forEach(item => {
   text += `\n\nComponent: ${item.componentName}`;
   text += `\nProcess: ${item.processType}`;
-  text += `\n${buildReviewDetails(item)}`;
+ text += `\n${buildWhatsAppDetails(item)}`;
  });
 
  return text;
