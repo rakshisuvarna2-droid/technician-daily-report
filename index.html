@@ -291,7 +291,34 @@ placeholder="Search technician name..." autocomplete="off">
 
    <section class="lead-view" id="leadViewQuality" hidden>
     <h3>Quality Analysis</h3>
-    <div class="dashboard-placeholder">This section will show RT issue breakdowns, QT pass and fail rates, category-wise failures and quality trends.</div>
+    <p class="dashboard-note">Review RT outcome distribution, QT pass/fail performance, category-level quality, and daily trends. Select Day, Week or Month to set the reporting period.</p>
+    <div class="filters">
+     <div><label for="qualityPeriod">Analysis Period</label><select id="qualityPeriod"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></div>
+     <div><label for="qualityAnchorDate">Select Date</label><input type="date" id="qualityAnchorDate"></div>
+    </div>
+    <div class="dashboard-toolbar">
+     <div><button type="button" class="secondary" id="resetQualityAnalysis">Reset</button></div>
+     <div><button type="button" class="secondary" id="refreshQualityAnalysis">Refresh Analysis</button></div>
+    </div>
+    <p id="qualityPeriodLabel" class="dashboard-note"></p>
+    <div class="dashboard-metrics">
+     <div class="dashboard-metric"><span>RT Reports</span><strong id="qualityRTReports">0</strong></div>
+     <div class="dashboard-metric"><span>RT Attempted</span><strong id="qualityRTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>RT Received</span><strong id="qualityRTReceived">0</strong></div>
+     <div class="dashboard-metric"><span>QT Reports</span><strong id="qualityQTReports">0</strong></div>
+     <div class="dashboard-metric"><span>QT Attempted</span><strong id="qualityQTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>QT Pass Rate</span><strong id="qualityQTPassRate">0.00%</strong></div>
+    </div>
+    <h4>RT Outcome Breakdown</h4>
+    <div id="qualityRTOutcomeTable" class="table-wrap"></div>
+    <h4>QT Category-Wise Quality</h4>
+    <div id="qualityQTCategoryTable" class="table-wrap"></div>
+    <h4>Technician-Wise Quality</h4>
+    <div id="qualityTechnicianTable" class="table-wrap"></div>
+    <h4>Component-Wise Quality</h4>
+    <div id="qualityComponentTable" class="table-wrap"></div>
+    <h4>Daily Quality Trend</h4>
+    <div id="qualityDailyTrendTable" class="table-wrap"></div>
    </section>
   </div>
  </div>
@@ -1010,7 +1037,13 @@ const teamLeadDashboard=document.getElementById("teamLeadDashboard");
 const teamLeadStatus=document.getElementById("teamLeadStatus");
 
 function clearTeamLeadSession(){
- clearTeamLeadSession();
+ teamLeadCredentials=null;
+ try{
+  sessionStorage.removeItem(TEAM_LEAD_SESSION_KEY);
+  sessionStorage.removeItem(TEAM_LEAD_VIEW_KEY);
+ }catch(error){
+  console.error("Unable to clear Team Lead session:",error);
+ }
 }
 
 function teamLeadSessionExpired(){
@@ -1040,7 +1073,9 @@ async function teamLeadRequest(action,extra={}){
   })
  });
 
- const result=await response.json();
+ let result;
+ try{result=await response.json();}
+ catch(error){throw new Error("The Team Lead server returned an invalid response.");}
  if(!response.ok||!result.success){
   throw new Error(result.error||"Team Lead request failed.");
  }
@@ -1428,6 +1463,169 @@ document.getElementById("refreshTechnicianHistory").addEventListener("click",asy
 });
 
 // ========================================
+// QUALITY ANALYSIS
+// ========================================
+
+function qualityAnalysisRange(){
+ const anchor=document.getElementById("qualityAnchorDate").value||today();
+ const mode=document.getElementById("qualityPeriod").value;
+ const selected=new Date(anchor+"T00:00:00");
+ let start=new Date(selected),end=new Date(selected);
+ if(mode==="week"){
+  const weekday=(selected.getDay()+6)%7;
+  start.setDate(selected.getDate()-weekday);
+  end=new Date(start);end.setDate(start.getDate()+6);
+ }else if(mode==="month"){
+  start=new Date(selected.getFullYear(),selected.getMonth(),1);
+  end=new Date(selected.getFullYear(),selected.getMonth()+1,0);
+ }
+ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+ return {from:iso(start),to:iso(end),mode};
+}
+
+function renderQualityAnalysis(){
+ const range=qualityAnalysisRange();
+ const inRange=item=>{
+  const date=reportDateValue(item);
+  return date>=range.from&&date<=range.to;
+ };
+ const rt=(dashboardReports.RT||[]).filter(inRange);
+ const qt=(dashboardReports.QT||[]).filter(inRange);
+ const sum=(list,...keys)=>list.reduce((total,item)=>total+numericReportValue(item,...keys),0);
+ const rtAttempted=sum(rt,"Total Attempted","totalAttempted");
+ const rtReceived=sum(rt,"Total Received","totalReceived");
+ const qtAttempted=sum(qt,"Grand Total Attempted","grandTotalAttempted");
+ const qtPass=sum(qt,"Grand Total Pass","grandTotalPass");
+
+ document.getElementById("qualityRTReports").textContent=rt.length;
+ document.getElementById("qualityRTAttempted").textContent=rtAttempted;
+ document.getElementById("qualityRTReceived").textContent=rtReceived;
+ document.getElementById("qualityQTReports").textContent=qt.length;
+ document.getElementById("qualityQTAttempted").textContent=qtAttempted;
+ document.getElementById("qualityQTPassRate").textContent=(qtAttempted?qtPass/qtAttempted*100:0).toFixed(2)+"%";
+
+ const label=range.mode==="day"?`Day: ${range.from}`:
+  range.mode==="week"?`Week: ${range.from} to ${range.to}`:`Month: ${range.from.slice(0,7)}`;
+ document.getElementById("qualityPeriodLabel").textContent=`Showing quality results for ${label}`;
+
+ const rtOutcomes=[
+  {label:"False Issue",key:"falseIssue"},
+  {label:"Sent to Vendor",key:"sentToVendor"},
+  {label:"Recircle Service",key:"recircleService"},
+  {label:"Retired",key:"retired"},
+  {label:"Warranty",key:"warranty"}
+ ];
+ renderComponentTable("qualityRTOutcomeTable",["RT Outcome","Quantity","% of RT Attempted"],
+  rtOutcomes.map(c=>{
+   const quantity=sum(rt,c.label,c.key);
+   return [c.label,quantity,(rtAttempted?quantity/rtAttempted*100:0).toFixed(2)+"%"];
+  }),"No RT outcome data found for this period.");
+
+ const categoryRows=qtCategories.map(category=>{
+  const attempted=sum(qt,category.label+" Attempted",category.key+"Attempted");
+  const pass=sum(qt,category.label+" Pass",category.key+"Pass");
+  const fail=sum(qt,category.label+" Fail",category.key+"Fail");
+  return [category.label,attempted,pass,fail,(attempted?pass/attempted*100:0).toFixed(2)+"%",(attempted?fail/attempted*100:0).toFixed(2)+"%"];
+ }).filter(row=>Number(row[1])||Number(row[2])||Number(row[3]));
+ renderComponentTable("qualityQTCategoryTable",["QT Category","Attempted","Pass","Fail","Pass Rate","Fail Rate"],
+  categoryRows,"No QT category data found for this period.");
+
+ const people=new Map();
+ const getPerson=name=>{
+  const key=String(name||"").trim();
+  if(!key)return null;
+  if(!people.has(key))people.set(key,{name:key,rtReports:0,rtAttempted:0,rtReceived:0,qtReports:0,qtAttempted:0,qtPass:0,qtFail:0});
+  return people.get(key);
+ };
+ rt.forEach(item=>{
+  const person=getPerson(valueOf(item,"Technician Name","technicianName"));
+  if(!person)return;
+  person.rtReports++;
+  person.rtAttempted+=numericReportValue(item,"Total Attempted","totalAttempted");
+  person.rtReceived+=numericReportValue(item,"Total Received","totalReceived");
+ });
+ qt.forEach(item=>{
+  const person=getPerson(valueOf(item,"Technician Name","technicianName"));
+  if(!person)return;
+  person.qtReports++;
+  person.qtAttempted+=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");
+  person.qtPass+=numericReportValue(item,"Grand Total Pass","grandTotalPass");
+  person.qtFail+=numericReportValue(item,"Grand Total Fail","grandTotalFail");
+ });
+ const technicianRows=[...people.values()]
+  .sort((a,b)=>(b.qtAttempted+b.rtAttempted)-(a.qtAttempted+a.rtAttempted)||a.name.localeCompare(b.name))
+  .map(p=>[p.name,p.rtReports,p.rtAttempted,p.rtReceived,p.qtReports,p.qtAttempted,p.qtPass,p.qtFail,(p.qtAttempted?p.qtPass/p.qtAttempted*100:0).toFixed(2)+"%"]);
+ renderComponentTable("qualityTechnicianTable",["Technician","RT Reports","RT Attempted","RT Received","QT Reports","QT Attempted","QT Pass","QT Fail","QT Pass Rate"],
+  technicianRows,"No technician quality data found for this period.");
+
+ const componentMap=new Map();
+ const getComponent=item=>{
+  const name=String(valueOf(item,"Component Name","componentName")||"").trim();
+  if(!name)return null;
+  if(!componentMap.has(name))componentMap.set(name,{name,rtAttempted:0,rtReceived:0,qtAttempted:0,qtPass:0,qtFail:0});
+  return componentMap.get(name);
+ };
+ rt.forEach(item=>{
+  const c=getComponent(item);if(!c)return;
+  c.rtAttempted+=numericReportValue(item,"Total Attempted","totalAttempted");
+  c.rtReceived+=numericReportValue(item,"Total Received","totalReceived");
+ });
+ qt.forEach(item=>{
+  const c=getComponent(item);if(!c)return;
+  c.qtAttempted+=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");
+  c.qtPass+=numericReportValue(item,"Grand Total Pass","grandTotalPass");
+  c.qtFail+=numericReportValue(item,"Grand Total Fail","grandTotalFail");
+ });
+ const componentRows=[...componentMap.values()]
+  .sort((a,b)=>(b.rtAttempted+b.qtAttempted)-(a.rtAttempted+a.qtAttempted)||a.name.localeCompare(b.name))
+  .map(c=>[c.name,c.rtAttempted,c.rtReceived,c.qtAttempted,c.qtPass,c.qtFail,(c.qtAttempted?c.qtPass/c.qtAttempted*100:0).toFixed(2)+"%"]);
+ renderComponentTable("qualityComponentTable",["Component","RT Attempted","RT Received","QT Attempted","QT Pass","QT Fail","QT Pass Rate"],
+  componentRows,"No component quality data found for this period.");
+
+ const daily=new Map();
+ const getDay=date=>{
+  if(!daily.has(date))daily.set(date,{date,rtReports:0,rtAttempted:0,rtReceived:0,qtReports:0,qtAttempted:0,qtPass:0,qtFail:0});
+  return daily.get(date);
+ };
+ rt.forEach(item=>{
+  const day=getDay(reportDateValue(item));
+  day.rtReports++;
+  day.rtAttempted+=numericReportValue(item,"Total Attempted","totalAttempted");
+  day.rtReceived+=numericReportValue(item,"Total Received","totalReceived");
+ });
+ qt.forEach(item=>{
+  const day=getDay(reportDateValue(item));
+  day.qtReports++;
+  day.qtAttempted+=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");
+  day.qtPass+=numericReportValue(item,"Grand Total Pass","grandTotalPass");
+  day.qtFail+=numericReportValue(item,"Grand Total Fail","grandTotalFail");
+ });
+ const dailyRows=[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(d=>[
+  d.date,d.rtReports,d.rtAttempted,d.rtReceived,d.qtReports,d.qtAttempted,d.qtPass,d.qtFail,
+  (d.qtAttempted?d.qtPass/d.qtAttempted*100:0).toFixed(2)+"%"
+ ]);
+ renderComponentTable("qualityDailyTrendTable",["Date","RT Reports","RT Attempted","RT Received","QT Reports","QT Attempted","QT Pass","QT Fail","QT Pass Rate"],
+  dailyRows,"No daily quality trend data found for this period.");
+}
+
+document.getElementById("qualityAnchorDate").value=today();
+["qualityPeriod","qualityAnchorDate"].forEach(id=>document.getElementById(id).addEventListener("change",renderQualityAnalysis));
+document.getElementById("resetQualityAnalysis").addEventListener("click",()=>{
+ document.getElementById("qualityPeriod").value="day";
+ document.getElementById("qualityAnchorDate").value=today();
+ renderQualityAnalysis();
+});
+document.getElementById("refreshQualityAnalysis").addEventListener("click",async()=>{
+ try{
+  const result=await teamLeadRequest("getDashboardData");
+  dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
+  displayTeamLeadReports();
+  renderQualityAnalysis();
+ }catch(error){alert(error.message);}
+});
+
+// ========================================
 // DASHBOARD FILTERING
 // ========================================
 
@@ -1487,6 +1685,11 @@ document.getElementById("refreshDashboard").addEventListener("click",async()=>{
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
   displayDailySummary();
   displayTeamLeadReports();
+  renderTechnicianPerformance();
+  renderComponentAnalysis();
+  refreshHistoryTechnicianOptions();
+  renderTechnicianHistory();
+  renderQualityAnalysis();
  }catch(error){
   alert(error.message);
  }
@@ -1699,42 +1902,46 @@ document.getElementById("cancelEdit").addEventListener("click",()=>{
 document.getElementById("saveEdit").addEventListener("click",async()=>{
  if(!editingReport)return;
 
- const reportId=valueOf(editingReport.item,"Report ID","reportId");
- if(!reportId){
-  alert("This report has no Report ID. Editing requires a Report ID from the backend.");
-  return;
- }
-
- const updates={};
- document.querySelectorAll("#editFields input").forEach(input=>{
-  const key=input.dataset.key;
-  if(input.type==="number"){
-   if(input.value===""||!Number.isFinite(Number(input.value))||Number(input.value)<0){
-    throw new Error("Please enter valid non-negative numbers.");
-   }
-   updates[key]=Number(input.value);
-  }else{
-   updates[key]=input.value;
-  }
- });
-
  const button=document.getElementById("saveEdit");
  const status=document.getElementById("editStatus");
  button.disabled=true;
- status.textContent="Saving...";
 
  try{
+  const reportId=valueOf(editingReport.item,"Report ID","reportId");
+  if(!reportId)throw new Error("This report has no Report ID. Editing requires a Report ID from the backend.");
+
+  const updates={};
+  document.querySelectorAll("#editFields input").forEach(input=>{
+   const key=input.dataset.key;
+   if(input.type==="number"){
+    if(input.value===""||!Number.isFinite(Number(input.value))||Number(input.value)<0||!Number.isInteger(Number(input.value))){
+     throw new Error("Please enter valid non-negative whole numbers.");
+    }
+    updates[key]=Number(input.value);
+   }else{
+    updates[key]=input.value;
+   }
+  });
+
+  status.textContent="Saving...";
   await teamLeadRequest("updateReport",{
    reportId,
    role:editingReport.role,
    updates
   });
 
-  status.textContent="Report updated successfully.";
   const result=await teamLeadRequest("getDashboardData");
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
   displayDailySummary();
   displayTeamLeadReports();
+  renderTechnicianPerformance();
+  renderComponentAnalysis();
+  refreshHistoryTechnicianOptions();
+  renderTechnicianHistory();
+  renderQualityAnalysis();
+
+  status.textContent="Report updated successfully.";
+  editingReport=null;
   setTimeout(()=>document.getElementById("editModal").hidden=true,700);
  }catch(error){
   status.textContent=error.message;
@@ -1762,6 +1969,11 @@ async function deleteReport(item,role){
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
   displayDailySummary();
   displayTeamLeadReports();
+  renderTechnicianPerformance();
+  renderComponentAnalysis();
+  refreshHistoryTechnicianOptions();
+  renderTechnicianHistory();
+  renderQualityAnalysis();
   alert("Report deleted successfully.");
  }catch(error){
   alert(error.message);
