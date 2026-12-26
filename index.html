@@ -59,6 +59,39 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
  .section-heading{grid-column:1/-1}
  .roles{flex-direction:column}
 }
+
+/* Team Lead multi-page dashboard */
+.dashboard-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:white;padding:16px 20px;border-radius:14px;box-shadow:0 3px 15px #0001;margin-top:18px}
+.dashboard-header h2{margin:0;color:#173b70}
+.dashboard-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.dashboard-sidebar{background:white;border-radius:14px;padding:12px;box-shadow:0 3px 15px #0001;position:sticky;top:12px}
+.dashboard-nav{display:block;width:100%;text-align:left;background:transparent;color:#334155;padding:12px;margin:3px 0;border-radius:8px}
+.dashboard-nav.active{background:#e8f0fe;color:#174ea6}
+.dashboard-content{min-width:0}
+.lead-view{background:white;padding:20px;border-radius:14px;box-shadow:0 3px 15px #0001}
+.lead-view h3{margin-top:8px}
+.lead-view[hidden]{display:none!important}
+.dashboard-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.dashboard-metric{background:#f1f5f9;border:1px solid #e2e8f0;padding:16px;border-radius:12px;min-width:0}
+.dashboard-metric span{display:block;color:#64748b;font-size:13px;font-weight:bold}
+.dashboard-metric strong{display:block;color:#174ea6;font-size:25px;margin-top:7px;overflow-wrap:anywhere}
+.dashboard-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0}
+.dashboard-toolbar>div{flex:1;min-width:180px}
+.dashboard-note{color:#64748b;font-size:13px;line-height:1.5}
+.dashboard-placeholder{border:1px dashed #cbd5e1;background:#f8fafc;padding:22px;border-radius:12px;color:#475569;line-height:1.6}
+@media(max-width:700px){
+ .dashboard-layout{grid-template-columns:1fr}
+ .dashboard-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .dashboard-nav{font-size:13px;padding:10px}
+ .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lead-view{padding:15px}
+}
+@media(max-width:420px){
+ .dashboard-metrics{grid-template-columns:1fr 1fr;gap:8px}
+ .dashboard-metric{padding:12px}
+ .dashboard-metric strong{font-size:21px}
+}
+
 </style>
 </head>
 
@@ -116,33 +149,91 @@ placeholder="Search technician name..." autocomplete="off">
 <p id="teamLeadStatus" class="small" role="status"></p>
 </section>
 
-<section class="card" id="teamLeadDashboard" hidden>
-<h2>Team Lead Dashboard</h2>
-<div class="summary-grid">
-<div class="summary-box">RT Reports<strong id="rtCount">0</strong></div>
-<div class="summary-box">QT Reports<strong id="qtCount">0</strong></div>
-<div class="summary-box">Total Reports<strong id="totalCount">0</strong></div>
-</div>
+<section id="teamLeadDashboard" hidden>
+ <div class="dashboard-header">
+  <div>
+   <h2>RT & QT Operations Dashboard</h2>
+   <p class="small">Team Lead workspace</p>
+  </div>
+  <button class="danger" id="logoutTeamLead" style="width:auto;margin:0">Logout</button>
+ </div>
 
-<h3>Report Filters</h3>
-<div class="filters">
-<div><label>From Date</label><input type="date" id="filterFrom"></div>
-<div><label>To Date</label><input type="date" id="filterTo"></div>
-<div><label>Technician</label><input id="filterTechnician" placeholder="Technician"></div>
-<div><label>Component</label><input id="filterComponent" placeholder="Component"></div>
-</div>
-<button class="secondary" id="clearFilters">Clear Filters</button>
-<button class="secondary" id="refreshDashboard">Refresh Reports</button>
+ <div class="dashboard-layout">
+  <aside class="dashboard-sidebar" aria-label="Team Lead navigation">
+   <button type="button" class="dashboard-nav active" data-lead-view="overview">Daily Operations</button>
+   <button type="button" class="dashboard-nav" data-lead-view="technicians">Technician Performance</button>
+   <button type="button" class="dashboard-nav" data-lead-view="components">Component Analysis</button>
+   <button type="button" class="dashboard-nav" data-lead-view="history">Technician History</button>
+   <button type="button" class="dashboard-nav" data-lead-view="reports">Historical Reports & Search</button>
+   <button type="button" class="dashboard-nav" data-lead-view="quality">Quality Analysis</button>
+  </aside>
 
-<h3>RT Reports</h3>
-<button class="secondary" id="exportRT">Export RT CSV</button>
-<div id="rtReportTable"></div>
+  <div class="dashboard-content">
+   <section class="lead-view" id="leadViewOverview">
+    <h3>Daily Operations Summary</h3>
+    <div class="dashboard-toolbar">
+     <div>
+      <label for="summaryDate">Reporting Date</label>
+      <input type="date" id="summaryDate">
+     </div>
+     <div>
+      <button class="secondary" id="refreshDashboard" style="width:100%">Refresh Reports</button>
+     </div>
+    </div>
+    <div class="dashboard-metrics">
+     <div class="dashboard-metric"><span>RT Reports</span><strong id="rtCount">0</strong></div>
+     <div class="dashboard-metric"><span>QT Reports</span><strong id="qtCount">0</strong></div>
+     <div class="dashboard-metric"><span>Total Reports</span><strong id="totalCount">0</strong></div>
+     <div class="dashboard-metric"><span>Technicians Reporting</span><strong id="techniciansReporting">0</strong></div>
+     <div class="dashboard-metric"><span>RT Total Attempted</span><strong id="rtAttemptedTotal">0</strong></div>
+     <div class="dashboard-metric"><span>RT Total Received</span><strong id="rtReceivedTotal">0</strong></div>
+     <div class="dashboard-metric"><span>QT Total Attempted</span><strong id="qtAttemptedTotal">0</strong></div>
+     <div class="dashboard-metric"><span>QT Total Pass</span><strong id="qtPassTotal">0</strong></div>
+     <div class="dashboard-metric"><span>QT Total Fail</span><strong id="qtFailTotal">0</strong></div>
+    </div>
+    <p class="dashboard-note">Summary figures are calculated from reports whose Reporting Date matches the selected date. “Technicians Reporting” counts distinct technician names with at least one report that day.</p>
+   </section>
 
-<h3>QT Reports</h3>
-<button class="secondary" id="exportQT">Export QT CSV</button>
-<div id="qtReportTable"></div>
+   <section class="lead-view" id="leadViewTechnicians" hidden>
+    <h3>Technician-Wise Performance</h3>
+    <div class="dashboard-placeholder">This section will show technician comparisons, RT workload, QT pass/fail results and performance trends. It will be developed in the next stage.</div>
+   </section>
 
-<button class="danger" id="logoutTeamLead">Logout</button>
+   <section class="lead-view" id="leadViewComponents" hidden>
+    <h3>Component-Wise Analysis</h3>
+    <div class="dashboard-placeholder">This section will show component performance with Day, Week and Month filters, including attempted, received, vendor, recircle, retired, warranty and QT quality figures.</div>
+   </section>
+
+   <section class="lead-view" id="leadViewHistory" hidden>
+    <h3>Technician Performance History</h3>
+    <div class="dashboard-placeholder">This section will let the Team Lead select a technician and review their daily, weekly and monthly RT & QT reporting history.</div>
+   </section>
+
+   <section class="lead-view" id="leadViewReports" hidden>
+    <h3>Historical Reports & Search</h3>
+    <p class="dashboard-note">Search and filter submitted RT and QT reports. Existing View, Edit, Delete and CSV export actions are retained.</p>
+    <h3>Report Filters</h3>
+    <div class="filters">
+     <div><label>From Date</label><input type="date" id="filterFrom"></div>
+     <div><label>To Date</label><input type="date" id="filterTo"></div>
+     <div><label>Technician</label><input id="filterTechnician" placeholder="Technician"></div>
+     <div><label>Component</label><input id="filterComponent" placeholder="Component"></div>
+    </div>
+    <button class="secondary" id="clearFilters">Clear Filters</button>
+    <h3>RT Reports</h3>
+    <button class="secondary" id="exportRT">Export RT CSV</button>
+    <div id="rtReportTable"></div>
+    <h3>QT Reports</h3>
+    <button class="secondary" id="exportQT">Export QT CSV</button>
+    <div id="qtReportTable"></div>
+   </section>
+
+   <section class="lead-view" id="leadViewQuality" hidden>
+    <h3>Quality Analysis</h3>
+    <div class="dashboard-placeholder">This section will show RT issue breakdowns, QT pass and fail rates, category-wise failures and quality trends.</div>
+   </section>
+  </div>
+ </div>
 </section>
 
 <div id="detailModal" class="modal" hidden>
@@ -873,6 +964,7 @@ document.getElementById("teamLeadLogin").addEventListener("click",async()=>{
   teamLeadDashboard.hidden=false;
 
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
   displayTeamLeadReports();
   teamLeadDashboard.scrollIntoView({behavior:"smooth"});
  }catch(error){
@@ -883,6 +975,71 @@ document.getElementById("teamLeadLogin").addEventListener("click",async()=>{
   button.textContent="Login";
  }
 });
+
+// ========================================
+// TEAM LEAD DASHBOARD NAVIGATION
+// ========================================
+
+function switchLeadView(viewName){
+ const viewIds={
+  overview:"leadViewOverview",
+  technicians:"leadViewTechnicians",
+  components:"leadViewComponents",
+  history:"leadViewHistory",
+  reports:"leadViewReports",
+  quality:"leadViewQuality"
+ };
+
+ Object.entries(viewIds).forEach(([key,id])=>{
+  const view=document.getElementById(id);
+  if(view)view.hidden=key!==viewName;
+ });
+
+ document.querySelectorAll("[data-lead-view]").forEach(button=>{
+  button.classList.toggle("active",button.dataset.leadView===viewName);
+ });
+}
+
+document.querySelectorAll("[data-lead-view]").forEach(button=>{
+ button.addEventListener("click",()=>switchLeadView(button.dataset.leadView));
+});
+
+document.getElementById("summaryDate").value=today();
+document.getElementById("summaryDate").addEventListener("change",displayDailySummary);
+
+function numericReportValue(item,...names){
+ const value=valueOf(item,...names);
+ const number=Number(value);
+ return Number.isFinite(number)?number:0;
+}
+
+function displayDailySummary(){
+ const selectedDate=document.getElementById("summaryDate").value||today();
+ const rt=(dashboardReports.RT||[]).filter(item=>reportDateValue(item)===selectedDate);
+ const qt=(dashboardReports.QT||[]).filter(item=>reportDateValue(item)===selectedDate);
+
+ const technicians=new Set();
+ rt.concat(qt).forEach(item=>{
+  const name=String(valueOf(item,"Technician Name","technicianName")).trim();
+  if(name)technicians.add(name);
+ });
+
+ const rtAttempted=rt.reduce((sum,item)=>sum+numericReportValue(item,"Total Attempted","totalAttempted"),0);
+ const rtReceived=rt.reduce((sum,item)=>sum+numericReportValue(item,"Total Received","totalReceived"),0);
+ const qtAttempted=qt.reduce((sum,item)=>sum+numericReportValue(item,"Grand Total Attempted","grandTotalAttempted"),0);
+ const qtPass=qt.reduce((sum,item)=>sum+numericReportValue(item,"Grand Total Pass","grandTotalPass"),0);
+ const qtFail=qt.reduce((sum,item)=>sum+numericReportValue(item,"Grand Total Fail","grandTotalFail"),0);
+
+ document.getElementById("rtCount").textContent=rt.length;
+ document.getElementById("qtCount").textContent=qt.length;
+ document.getElementById("totalCount").textContent=rt.length+qt.length;
+ document.getElementById("techniciansReporting").textContent=technicians.size;
+ document.getElementById("rtAttemptedTotal").textContent=rtAttempted;
+ document.getElementById("rtReceivedTotal").textContent=rtReceived;
+ document.getElementById("qtAttemptedTotal").textContent=qtAttempted;
+ document.getElementById("qtPassTotal").textContent=qtPass;
+ document.getElementById("qtFailTotal").textContent=qtFail;
+}
 
 // ========================================
 // DASHBOARD FILTERING
@@ -923,10 +1080,6 @@ function displayTeamLeadReports(){
  const rt=filteredReports("RT");
  const qt=filteredReports("QT");
 
- document.getElementById("rtCount").textContent=rt.length;
- document.getElementById("qtCount").textContent=qt.length;
- document.getElementById("totalCount").textContent=rt.length+qt.length;
-
  renderReportTable("rtReportTable",rt,"RT");
  renderReportTable("qtReportTable",qt,"QT");
 }
@@ -946,6 +1099,7 @@ document.getElementById("refreshDashboard").addEventListener("click",async()=>{
  try{
   const result=await teamLeadRequest("getDashboardData");
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
   displayTeamLeadReports();
  }catch(error){
   alert(error.message);
@@ -1193,6 +1347,7 @@ document.getElementById("saveEdit").addEventListener("click",async()=>{
   status.textContent="Report updated successfully.";
   const result=await teamLeadRequest("getDashboardData");
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
   displayTeamLeadReports();
   setTimeout(()=>document.getElementById("editModal").hidden=true,700);
  }catch(error){
@@ -1219,6 +1374,7 @@ async function deleteReport(item,role){
   await teamLeadRequest("deleteReport",{reportId,role});
   const result=await teamLeadRequest("getDashboardData");
   dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
   displayTeamLeadReports();
   alert("Report deleted successfully.");
  }catch(error){
