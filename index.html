@@ -696,27 +696,6 @@ function buildReviewDetails(item) {
 }
 
 
- const fields = [
-  ["Attempted", item.totalAttempted],
-  ["False", item.falseIssue],
-  ["Vendor", item.sentToVendor],
-  ["Recircle", item.recircleService],
-  ["Retired", item.retired],
-  ["Warranty", item.warranty],
-  ["Received", item.totalReceived]
- ];
-
- return fields
-  .filter(([label, value]) =>
-   value !== undefined &&
-   value !== null &&
-   value !== "" &&
-   Number(value) !== 0
-  )
-  .map(([label, value]) => `${label}: ${value}`)
-  .join(" | ");
-}
-
 
 // FIXED REVIEW BUTTON
 
@@ -807,7 +786,7 @@ const message = ["RT", "QT"].map(role => {
  reports.forEach(item => {
   text += `\n\nComponent: ${item.componentName}`;
   text += `\nProcess: ${item.processType}`;
- text += `\n${buildWhatsAppDetails(item)}`;
+ text += `\n${buildReviewDetails(item)}`;
  });
 
  return text;
