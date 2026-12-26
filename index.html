@@ -199,7 +199,24 @@ placeholder="Search technician name..." autocomplete="off">
 
    <section class="lead-view" id="leadViewTechnicians" hidden>
     <h3>Technician-Wise Performance</h3>
-    <div class="dashboard-placeholder">This section will show technician comparisons, RT workload, QT pass/fail results and performance trends. It will be developed in the next stage.</div>
+    <p class="dashboard-note">Compare RT workload and QT quality results for each technician. Leave the date fields blank to include all available reports.</p>
+    <div class="filters">
+     <div><label for="techPerfFrom">From Date</label><input type="date" id="techPerfFrom"></div>
+     <div><label for="techPerfTo">To Date</label><input type="date" id="techPerfTo"></div>
+    </div>
+    <div class="dashboard-toolbar">
+     <div><button type="button" class="secondary" id="clearTechPerfDates">Clear Dates</button></div>
+     <div><button type="button" class="secondary" id="refreshTechPerf">Refresh Performance</button></div>
+    </div>
+    <div class="dashboard-metrics">
+     <div class="dashboard-metric"><span>Technicians Listed</span><strong id="techPerfPeople">0</strong></div>
+     <div class="dashboard-metric"><span>RT Reports</span><strong id="techPerfRTReports">0</strong></div>
+     <div class="dashboard-metric"><span>QT Reports</span><strong id="techPerfQTReports">0</strong></div>
+     <div class="dashboard-metric"><span>RT Total Attempted</span><strong id="techPerfRTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>QT Total Attempted</span><strong id="techPerfQTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>QT Pass Rate</span><strong id="techPerfQTPassRate">0.00%</strong></div>
+    </div>
+    <div id="technicianPerformanceTable" class="table-wrap"></div>
    </section>
 
    <section class="lead-view" id="leadViewComponents" hidden>
@@ -1053,6 +1070,7 @@ function switchLeadView(viewName){
  document.querySelectorAll("[data-lead-view]").forEach(button=>{
   button.classList.toggle("active",button.dataset.leadView===viewName);
  });
+ if(viewName==="technicians")renderTechnicianPerformance();
  sessionStorage.setItem(TEAM_LEAD_VIEW_KEY,viewName);
 }
 
@@ -1096,6 +1114,95 @@ function displayDailySummary(){
  document.getElementById("qtPassTotal").textContent=qtPass;
  document.getElementById("qtFailTotal").textContent=qtFail;
 }
+
+// ========================================
+// TECHNICIAN-WISE PERFORMANCE
+// ========================================
+
+function renderTechnicianPerformance(){
+ const from=document.getElementById("techPerfFrom").value;
+ const to=document.getElementById("techPerfTo").value;
+ const inRange=item=>{
+  const date=reportDateValue(item);
+  return (!from||date>=from)&&(!to||date<=to);
+ };
+ const rt=(dashboardReports.RT||[]).filter(inRange);
+ const qt=(dashboardReports.QT||[]).filter(inRange);
+ const people=new Map();
+ const getPerson=name=>{
+  const key=String(name||"").trim();
+  if(!key)return null;
+  if(!people.has(key))people.set(key,{
+   name:key,rtReports:0,rtAttempted:0,rtReceived:0,
+   qtReports:0,qtAttempted:0,qtPass:0,qtFail:0
+  });
+  return people.get(key);
+ };
+
+ rt.forEach(item=>{
+  const person=getPerson(valueOf(item,"Technician Name","technicianName"));
+  if(!person)return;
+  person.rtReports++;
+  person.rtAttempted+=numericReportValue(item,"Total Attempted","totalAttempted");
+  person.rtReceived+=numericReportValue(item,"Total Received","totalReceived");
+ });
+ qt.forEach(item=>{
+  const person=getPerson(valueOf(item,"Technician Name","technicianName"));
+  if(!person)return;
+  person.qtReports++;
+  person.qtAttempted+=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");
+  person.qtPass+=numericReportValue(item,"Grand Total Pass","grandTotalPass");
+  person.qtFail+=numericReportValue(item,"Grand Total Fail","grandTotalFail");
+ });
+
+ const rows=[...people.values()].sort((a,b)=>(b.rtAttempted+b.qtAttempted)-(a.rtAttempted+a.qtAttempted)||a.name.localeCompare(b.name));
+ const totalQTAttempted=qt.reduce((sum,item)=>sum+numericReportValue(item,"Grand Total Attempted","grandTotalAttempted"),0);
+ const totalQTPass=qt.reduce((sum,item)=>sum+numericReportValue(item,"Grand Total Pass","grandTotalPass"),0);
+ document.getElementById("techPerfPeople").textContent=rows.length;
+ document.getElementById("techPerfRTReports").textContent=rt.length;
+ document.getElementById("techPerfQTReports").textContent=qt.length;
+ document.getElementById("techPerfRTAttempted").textContent=rt.reduce((sum,item)=>sum+numericReportValue(item,"Total Attempted","totalAttempted"),0);
+ document.getElementById("techPerfQTAttempted").textContent=totalQTAttempted;
+ document.getElementById("techPerfQTPassRate").textContent=(totalQTAttempted?(totalQTPass/totalQTAttempted*100):0).toFixed(2)+"%";
+
+ const container=document.getElementById("technicianPerformanceTable");
+ container.replaceChildren();
+ if(!rows.length){
+  container.textContent="No technician reports found for the selected date range.";
+  return;
+ }
+ const table=document.createElement("table");
+ const headers=["Technician","RT Reports","RT Attempted","RT Received","QT Reports","QT Attempted","QT Pass","QT Fail","QT Pass Rate","Total Reports"];
+ const thead=document.createElement("thead");
+ const headerRow=document.createElement("tr");
+ headers.forEach(label=>{const th=document.createElement("th");th.textContent=label;headerRow.appendChild(th);});
+ thead.appendChild(headerRow);table.appendChild(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(person=>{
+  const row=document.createElement("tr");
+  const rate=person.qtAttempted?(person.qtPass/person.qtAttempted*100):0;
+  const values=[person.name,person.rtReports,person.rtAttempted,person.rtReceived,person.qtReports,person.qtAttempted,person.qtPass,person.qtFail,rate.toFixed(2)+"%",person.rtReports+person.qtReports];
+  values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value);row.appendChild(td);});
+  tbody.appendChild(row);
+ });
+ table.appendChild(tbody);container.appendChild(table);
+}
+
+["techPerfFrom","techPerfTo"].forEach(id=>document.getElementById(id).addEventListener("change",renderTechnicianPerformance));
+document.getElementById("clearTechPerfDates").addEventListener("click",()=>{
+ document.getElementById("techPerfFrom").value="";
+ document.getElementById("techPerfTo").value="";
+ renderTechnicianPerformance();
+});
+document.getElementById("refreshTechPerf").addEventListener("click",async()=>{
+ try{
+  const result=await teamLeadRequest("getDashboardData");
+  dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  displayDailySummary();
+  displayTeamLeadReports();
+  renderTechnicianPerformance();
+ }catch(error){alert(error.message);}
+});
 
 // ========================================
 // DASHBOARD FILTERING
