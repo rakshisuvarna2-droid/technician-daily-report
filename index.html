@@ -248,7 +248,26 @@ placeholder="Search technician name..." autocomplete="off">
 
    <section class="lead-view" id="leadViewHistory" hidden>
     <h3>Technician Performance History</h3>
-    <div class="dashboard-placeholder">This section will let the Team Lead select a technician and review their daily, weekly and monthly RT & QT reporting history.</div>
+    <p class="dashboard-note">Select a technician and a Day, Week or Month to review their RT and QT reports in date order.</p>
+    <div class="filters">
+     <div><label for="historyTechnician">Technician</label><select id="historyTechnician"><option value="">Select technician</option></select></div>
+     <div><label for="historyPeriod">Period</label><select id="historyPeriod"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></div>
+     <div><label for="historyAnchorDate">Select Date</label><input type="date" id="historyAnchorDate"></div>
+    </div>
+    <div class="dashboard-toolbar">
+     <div><button type="button" class="secondary" id="resetTechnicianHistory">Reset</button></div>
+     <div><button type="button" class="secondary" id="refreshTechnicianHistory">Refresh History</button></div>
+    </div>
+    <p id="historyPeriodLabel" class="dashboard-note"></p>
+    <div class="dashboard-metrics">
+     <div class="dashboard-metric"><span>Reports</span><strong id="historyReports">0</strong></div>
+     <div class="dashboard-metric"><span>RT Attempted</span><strong id="historyRTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>RT Received</span><strong id="historyRTReceived">0</strong></div>
+     <div class="dashboard-metric"><span>QT Attempted</span><strong id="historyQTAttempted">0</strong></div>
+     <div class="dashboard-metric"><span>QT Pass</span><strong id="historyQTPass">0</strong></div>
+     <div class="dashboard-metric"><span>QT Fail</span><strong id="historyQTFail">0</strong></div>
+    </div>
+    <div id="technicianHistoryTable" class="table-wrap"></div>
    </section>
 
    <section class="lead-view" id="leadViewReports" hidden>
@@ -1093,6 +1112,8 @@ function switchLeadView(viewName){
   button.classList.toggle("active",button.dataset.leadView===viewName);
  });
  if(viewName==="technicians")renderTechnicianPerformance();
+ if(viewName==="components")renderComponentAnalysis();
+ if(viewName==="history")renderTechnicianHistory();
  sessionStorage.setItem(TEAM_LEAD_VIEW_KEY,viewName);
 }
 
@@ -1297,6 +1318,114 @@ document.getElementById("componentAnchorDate").value=today();
 ["componentPeriod","componentAnchorDate","componentNameFilter"].forEach(id=>document.getElementById(id).addEventListener(id==="componentNameFilter"?"input":"change",renderComponentAnalysis));
 document.getElementById("resetComponentAnalysis").addEventListener("click",()=>{document.getElementById("componentPeriod").value="day";document.getElementById("componentAnchorDate").value=today();document.getElementById("componentNameFilter").value="";renderComponentAnalysis();});
 document.getElementById("refreshComponentAnalysis").addEventListener("click",async()=>{try{const result=await teamLeadRequest("getDashboardData");dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};displayDailySummary();displayTeamLeadReports();renderComponentAnalysis();}catch(error){alert(error.message);}});
+
+// ========================================
+// TECHNICIAN PERFORMANCE HISTORY
+// ========================================
+
+function technicianHistoryRange(){
+ const anchor=document.getElementById("historyAnchorDate").value||today();
+ const mode=document.getElementById("historyPeriod").value;
+ const selected=new Date(anchor+"T00:00:00");
+ let start=new Date(selected),end=new Date(selected);
+ if(mode==="week"){
+  const weekday=(selected.getDay()+6)%7;
+  start.setDate(selected.getDate()-weekday);
+  end=new Date(start);end.setDate(start.getDate()+6);
+ }else if(mode==="month"){
+  start=new Date(selected.getFullYear(),selected.getMonth(),1);
+  end=new Date(selected.getFullYear(),selected.getMonth()+1,0);
+ }
+ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+ return {from:iso(start),to:iso(end),mode};
+}
+
+function refreshHistoryTechnicianOptions(){
+ const select=document.getElementById("historyTechnician");
+ const current=select.value;
+ const names=new Set();
+ ["RT","QT"].forEach(role=>(dashboardReports[role]||[]).forEach(item=>{
+  const name=String(valueOf(item,"Technician Name","technicianName")||"").trim();
+  if(name)names.add(name);
+ }));
+ select.replaceChildren();
+ const placeholder=document.createElement("option");
+ placeholder.value="";placeholder.textContent="Select technician";select.appendChild(placeholder);
+ [...names].sort((a,b)=>a.localeCompare(b)).forEach(name=>{
+  const option=document.createElement("option");option.value=name;option.textContent=name;select.appendChild(option);
+ });
+ if(names.has(current))select.value=current;
+}
+
+function renderTechnicianHistory(){
+ refreshHistoryTechnicianOptions();
+ const technicianName=document.getElementById("historyTechnician").value;
+ const range=technicianHistoryRange();
+ const inRange=item=>{const date=reportDateValue(item);return date>=range.from&&date<=range.to;};
+ const matches=(dashboardReports.RT||[]).filter(item=>inRange(item)&&String(valueOf(item,"Technician Name","technicianName")||"").trim()===technicianName)
+  .map(item=>({role:"RT",item}));
+ const qtMatches=(dashboardReports.QT||[]).filter(item=>inRange(item)&&String(valueOf(item,"Technician Name","technicianName")||"").trim()===technicianName)
+  .map(item=>({role:"QT",item}));
+ const reports=matches.concat(qtMatches).sort((a,b)=>reportDateValue(a.item).localeCompare(reportDateValue(b.item))||a.role.localeCompare(b.role));
+ const sum=(list,role,...keys)=>list.filter(r=>r.role===role).reduce((total,r)=>total+numericReportValue(r.item,...keys),0);
+ document.getElementById("historyReports").textContent=reports.length;
+ document.getElementById("historyRTAttempted").textContent=sum(reports,"RT","Total Attempted","totalAttempted");
+ document.getElementById("historyRTReceived").textContent=sum(reports,"RT","Total Received","totalReceived");
+ document.getElementById("historyQTAttempted").textContent=sum(reports,"QT","Grand Total Attempted","grandTotalAttempted");
+ document.getElementById("historyQTPass").textContent=sum(reports,"QT","Grand Total Pass","grandTotalPass");
+ document.getElementById("historyQTFail").textContent=sum(reports,"QT","Grand Total Fail","grandTotalFail");
+ const label=range.mode==="day"?`Day: ${range.from}`:range.mode==="week"?`Week: ${range.from} to ${range.to}`:`Month: ${range.from.slice(0,7)}`;
+ document.getElementById("historyPeriodLabel").textContent=`${technicianName?`History for ${technicianName} — `:""}Showing ${label}`;
+ const container=document.getElementById("technicianHistoryTable");
+ container.replaceChildren();
+ if(!technicianName){container.textContent="Select a technician to view their reporting history.";return;}
+ if(!reports.length){container.textContent="No RT or QT reports found for this technician and period.";return;}
+ const headers=["Date","Role","Component","Process","RT Attempted","RT Received","False Issue","Sent to Vendor","Recircle Service","Retired","Warranty","QT Attempted","QT Pass","QT Fail","QT Pass Rate"];
+ const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+ headers.forEach(label=>{const th=document.createElement("th");th.textContent=label;head.appendChild(th);});
+ thead.appendChild(head);table.appendChild(thead);
+ const tbody=document.createElement("tbody");
+ reports.forEach(({role,item})=>{
+  const attempted=numericReportValue(item,"Grand Total Attempted","grandTotalAttempted");
+  const pass=numericReportValue(item,"Grand Total Pass","grandTotalPass");
+  const values=[
+   reportDateValue(item),role,valueOf(item,"Component Name","componentName"),valueOf(item,"Process Type","processType"),
+   role==="RT"?numericReportValue(item,"Total Attempted","totalAttempted"):"—",
+   role==="RT"?numericReportValue(item,"Total Received","totalReceived"):"—",
+   role==="RT"?numericReportValue(item,"False Issue","falseIssue"):"—",
+   role==="RT"?numericReportValue(item,"Sent to Vendor","sentToVendor"):"—",
+   role==="RT"?numericReportValue(item,"Recircle Service","recircleService"):"—",
+   role==="RT"?numericReportValue(item,"Retired","retired"):"—",
+   role==="RT"?numericReportValue(item,"Warranty","warranty"):"—",
+   role==="QT"?attempted:"—",role==="QT"?pass:"—",
+   role==="QT"?numericReportValue(item,"Grand Total Fail","grandTotalFail"):"—",
+   role==="QT"?(attempted?(pass/attempted*100).toFixed(2)+"%":"0.00%"):"—"
+  ];
+  const tr=document.createElement("tr");
+  values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value??"");tr.appendChild(td);});
+  tbody.appendChild(tr);
+ });
+ table.appendChild(tbody);container.appendChild(table);
+}
+
+document.getElementById("historyAnchorDate").value=today();
+["historyTechnician","historyPeriod","historyAnchorDate"].forEach(id=>document.getElementById(id).addEventListener("change",renderTechnicianHistory));
+document.getElementById("resetTechnicianHistory").addEventListener("click",()=>{
+ document.getElementById("historyTechnician").value="";
+ document.getElementById("historyPeriod").value="day";
+ document.getElementById("historyAnchorDate").value=today();
+ renderTechnicianHistory();
+});
+document.getElementById("refreshTechnicianHistory").addEventListener("click",async()=>{
+ try{
+  const selected=document.getElementById("historyTechnician").value;
+  const result=await teamLeadRequest("getDashboardData");
+  dashboardReports={RT:result.rtReports||[],QT:result.qtReports||[]};
+  refreshHistoryTechnicianOptions();
+  document.getElementById("historyTechnician").value=selected;
+  displayDailySummary();displayTeamLeadReports();renderTechnicianHistory();
+ }catch(error){alert(error.message);}
+});
 
 // ========================================
 // DASHBOARD FILTERING
