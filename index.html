@@ -736,9 +736,26 @@ document.getElementById("submitButton").addEventListener("click",async()=>{
 
   showMessage(status,"All reports submitted successfully!","ok");
 
-  const message=entries.map(item=>
-   `${item.role} Report\nTechnician: ${item.technicianName}\nComponent: ${item.componentName}\nProcess: ${item.processType}\nDate: ${item.reportDate}\n${buildReviewDetails(item)}`
-  ).join("\n\n");
+ const message = ["RT", "QT"].map(role => {
+ const reports = entries.filter(item => item.role === role);
+
+ if (!reports.length) return "";
+
+ const first = reports[0];
+
+ let text = `${role} Report\nTechnician: ${first.technicianName}\nDate: ${reportDate.value}`;
+
+ reports.forEach(item => {
+  text += `\n\nComponent: ${item.componentName}`;
+  text += `\nProcess: ${item.processType}`;
+
+  const details = buildReviewDetails(item);
+
+  text += `\n${details}`;
+ });
+
+ return text;
+}).filter(Boolean).join("\n\n");
 
   const copyButton=document.createElement("button");
   copyButton.className="secondary";
