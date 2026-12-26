@@ -1,24 +1,58 @@
 
-export async function onRequestPost(context) {
+export async function onRequestPost({ request, env }) {
   try {
-    const { request, env } = context;
     const body = await request.json();
 
     const username = String(body.username || "");
     const password = String(body.password || "");
 
     if (
+      !username ||
+      !password ||
       username !== env.TEAM_LEAD_USERNAME ||
       password !== env.TEAM_LEAD_PASSWORD
     ) {
-      return Response.json(
-        { success: false, error: "Invalid username or password." },
-        { status: 401 }
-      );
+      return json({
+        success: false,
+        error: "Invalid username or password."
+      }, 401);
     }
 
-    if (!env.TEAM_LEAD_API_KEY) {
-      throw new Error("Dashboard API key is not configured.");
+    if (!env.GOOGLE_APPS_SCRIPT_URL || !env.TEAM_LEAD_API_KEY) {
+      return json({
+        success: false,
+        error: "Team Lead backend is not configured."
+      }, 500);
+    }
+
+    const action = body.action || "getDashboardData";
+
+    const allowedActions = [
+      "getDashboardData",
+      "updateReport",
+      "deleteReport"
+    ];
+
+    if (!allowedActions.includes(action)) {
+      return json({
+        success: false,
+        error: "Invalid dashboard action."
+      }, 400);
+    }
+
+    const payload = {
+      action,
+      apiKey: env.TEAM_LEAD_API_KEY
+    };
+
+    if (action === "updateReport" || action === "deleteReport") {
+      payload.reportId = body.reportId;
+      payload.role = body.role;
+      payload.actor = username;
+
+      if (action === "updateReport") {
+        payload.updates = body.updates || {};
+      }
     }
 
     const response = await fetch(env.GOOGLE_APPS_SCRIPT_URL, {
@@ -26,33 +60,59 @@ export async function onRequestPost(context) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        action: "getDashboardData",
-        apiKey: env.TEAM_LEAD_API_KEY
-      })
+      body: JSON.stringify(payload),
+      redirect: "follow"
     });
 
-    const result = await response.json();
+    const responseText = await response.text();
 
-    if (result.success !== true) {
-      throw new Error(
-        result.error || "Unable to retrieve dashboard reports."
-      );
+    let result;
+
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      return json({
+        success: false,
+        error: "Google Apps Script returned an unexpected response.",
+        details: responseText.substring(0, 500)
+      }, 502);
     }
 
-    return Response.json({
+    if (!response.ok || result.success !== true) {
+      return json({
+        success: false,
+        error: result.error || "Dashboard request failed."
+      }, 502);
+    }
+
+    if (action === "getDashboardData") {
+      return json({
+        success: true,
+        rtReports: result.rtReports || [],
+        qtReports: result.qtReports || [],
+        generatedAt: result.generatedAt || null
+      });
+    }
+
+    return json({
       success: true,
-      rtReports: result.rtReports || [],
-      qtReports: result.qtReports || []
+      message: result.message || "Operation completed successfully."
     });
 
   } catch (error) {
-    return Response.json(
-      {
-        success: false,
-        error: error.message || "Dashboard request failed."
-      },
-      { status: 500 }
-    );
+    return json({
+      success: false,
+      error: error.message || "Dashboard request failed."
+    }, 500);
   }
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store"
+    }
+  });
 }
