@@ -2080,6 +2080,20 @@ document.getElementById("logoutTeamLead").addEventListener("click",()=>{
  }
 })();
 
+function limitRepairNoteWords(field) {
+  var words = field.value.trim().split(/\s+/).filter(Boolean);
+
+  if (words.length > 100) {
+    field.value = words.slice(0, 100).join(" ");
+    words = field.value.trim().split(/\s+/).filter(Boolean);
+  }
+
+  var counter = field.nextElementSibling;
+  if (counter) {
+    counter.textContent = words.length + " / 100 words";
+  }
+}
+
 </script>
 </body>
 </html>
