@@ -690,7 +690,8 @@ function addEntry(){
  if(currentRole==="QT"){
   qtFields.hidden=false;
   qtFields.innerHTML=createQtFields();
- }else{
+
+}else{
   rtFields.innerHTML=
    makeField("Total Attempted","totalAttempted")+
    makeField("False Issue","falseIssue")+
@@ -698,9 +699,43 @@ function addEntry(){
    makeField("Recircle Service","recircleService")+
    makeField("Retired","retired")+
    makeField("Warranty","warranty")+
-   `<div><label>Total Received</label>
-   <input class="readonly" name="totalReceived" readonly></div>`;
- }
+   `<div>
+      <label>Total Received</label>
+      <input class="readonly" name="totalReceived" readonly>
+    </div>
+
+    <div class="repaired-status">
+      <h3>Repaired Status</h3>
+
+      <div class="repaired-grid">
+        <div>
+          <label>Total Attempted</label>
+          <input type="number" name="repairTotalAttempted"
+                 min="0" value="0">
+        </div>
+
+        <div>
+          <label>Repaired</label>
+          <input type="number" name="repaired"
+                 min="0" value="0">
+        </div>
+
+        <div>
+          <label>Repair Pending</label>
+          <input type="number" name="repairPending"
+                 min="0" value="0">
+        </div>
+      </div>
+
+      <label>Note (Maximum 100 words)</label>
+      <textarea name="repairNote"
+        rows="3"
+        placeholder="Enter your note..."
+        oninput="limitRepairNoteWords(this)"></textarea>
+      <small class="word-count">0 / 100 words</small>
+    </div>`;
+}
+
 
  function validateComponent(){
   const match=components.find(c=>
