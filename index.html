@@ -714,9 +714,9 @@ function addEntry(){
 
       <div class="repaired-grid">
         <div>
-          <label>Total Attempted</label>
-          <input type="number" name="repairTotalAttempted"
-                 min="0" value="0">
+         <label>Total Attempted</label>
+<input type="number" name="repairTotalAttempted"
+       min="0" step="1" value="0">
         </div>
 
         <div>
@@ -875,10 +875,17 @@ function collectReports() {
       item.passRate = attempted ? (pass / attempted) * 100 : 0;
       item.failRate = attempted ? (fail / attempted) * 100 : 0;
     } else {
-      const names = [
-        "totalAttempted", "falseIssue", "sentToVendor", "recircleService",
-        "retired", "warranty", "repairTotalAttempted", "repaired", "repairPending"
-      ];
+     const names = [
+  "totalAttempted",
+  "falseIssue",
+  "sentToVendor",
+  "recircleService",
+  "retired",
+  "warranty",
+  "repairTotalAttempted",
+  "repaired",
+  "repairPending"
+];
       Object.assign(item, validateNumberFields(div, names, index));
 
       const repairNoteField = div.querySelector('[name="repairNote"]');
