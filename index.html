@@ -14,7 +14,12 @@ h1{color:#173b70;font-size:25px}
 .subtitle{color:#64748b}
 .card{background:white;padding:20px;border-radius:15px;box-shadow:0 3px 15px #0001;margin-top:18px}
 label{display:block;font-weight:bold;font-size:14px;margin:13px 0 6px}
-input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;background:white}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;background:white;font-family:inherit}
+textarea{resize:vertical;min-height:76px}
+.repaired-status{grid-column:1/-1;background:#f8fafc;border:1px solid #dbe3ed;border-radius:10px;padding:14px;margin-top:12px}
+.repaired-status h3{margin:0 0 10px;border:0;padding:0;color:#174ea6}
+.repaired-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.word-count{display:block;text-align:right;color:#64748b;font-size:12px;margin-top:5px}
 button{cursor:pointer;border:0;border-radius:9px;padding:12px;font-size:14px;font-weight:bold}
 button:disabled{opacity:.6;cursor:not-allowed}
 .primary{background:#1765d1;color:white;width:100%;margin-top:16px}
@@ -33,7 +38,7 @@ h3{font-size:17px;color:#174ea6;margin-top:22px;border-top:1px solid #e5e7eb;pad
 #status{display:none;padding:12px;border-radius:8px;margin-top:15px}
 .ok{display:block!important;background:#dcfce7;color:#166534;padding:12px}
 .err{display:block!important;background:#fee2e2;color:#991b1b;padding:12px}
-.reviewrow{padding:12px;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere}
+.reviewrow{padding:12px;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere;white-space:pre-wrap}
 .metric{border:1px solid #dbe3ed;border-radius:10px;padding:12px;margin-top:12px}
 .metric h4{margin:0 0 8px;color:#174ea6;font-size:14px}
 .metric label{margin-top:8px}
@@ -57,7 +62,7 @@ footer a{color:#174ea6;text-decoration:none;font-weight:bold}
 @media(max-width:600px){
  main{padding:12px}
  .card{padding:15px}
- .grid,.filters,.summary-grid{grid-template-columns:1fr 1fr}
+ .grid,.filters,.summary-grid,.repaired-grid{grid-template-columns:1fr 1fr}
  h1{font-size:22px}
  .section-heading{grid-column:1/-1}
  .roles{flex-direction:column}
@@ -820,60 +825,77 @@ function validateNumberFields(div,names,index){
  return values;
 }
 
-function collectReports(){
- const name=technician.value;
- const date=reportDate.value;
 
- if(!name)throw new Error("Please select a valid technician name from the suggestions.");
- if(!date)throw new Error("Please select the reporting date.");
+function collectReports() {
+  const reports = [];
+  const date = reportDate.value;
+  const name = technician.value.trim();
 
- const reports=[];
+  if (!date) throw new Error("Please select the Reporting Date.");
+  if (!name) throw new Error("Please select a valid Technician Name from the list.");
 
- [...entriesBox.children].forEach((div,index)=>{
-  const componentInput=div.querySelector('[name="componentName"]');
-  const component=components.find(c=>
-   c.toLowerCase()===componentInput.value.trim().toLowerCase()
-  );
-  const process=div.querySelector('[name="processType"]').value;
+  [...entriesBox.children].forEach((div, index) => {
+    const componentInput = div.querySelector('[name="componentName"]');
+    const component = components.find(c =>
+      c.toLowerCase() === componentInput.value.trim().toLowerCase()
+    );
+    const process = div.querySelector('[name="processType"]').value;
 
-  if(!component)throw new Error(`Please select a valid component in Component Report ${index+1}.`);
-  if(!process)throw new Error(`Please select Process Type in Component Report ${index+1}.`);
+    if (!component) {
+      throw new Error(`Please select a valid component in Component Report ${index + 1}.`);
+    }
+    if (!process) {
+      throw new Error(`Please select Process Type in Component Report ${index + 1}.`);
+    }
 
- const item={
- role:currentRole,
- reportingDate:date,
- technicianName:name,
- componentName:component,
- processType:process,
- submittedAt:new Date().toISOString()
-};
-  if(currentRole==="QT"){
-   const names=qtCategories.flatMap(c=>[
-    c.key+"Attempted",c.key+"Pass",c.key+"Fail"
-   ]);
-   Object.assign(item,validateNumberFields(div,names,index));
+    const item = {
+      role: currentRole,
+      reportingDate: date,
+      technicianName: name,
+      componentName: component,
+      processType: process,
+      submittedAt: new Date().toISOString()
+    };
 
-   let attempted=0,pass=0,fail=0;
-   qtCategories.forEach(c=>{
-    attempted+=item[c.key+"Attempted"];
-    pass+=item[c.key+"Pass"];
-    fail+=item[c.key+"Fail"];
-   });
+    if (currentRole === "QT") {
+      const names = qtCategories.flatMap(c => [
+        c.key + "Attempted", c.key + "Pass", c.key + "Fail"
+      ]);
+      Object.assign(item, validateNumberFields(div, names, index));
 
-   item.grandTotalAttempted=attempted;
-   item.grandTotalPass=pass;
-   item.grandTotalFail=fail;
-   item.passRate=attempted?(pass/attempted)*100:0;
-   item.failRate=attempted?(fail/attempted)*100:0;
-  }else{
-   const names=["totalAttempted","falseIssue","sentToVendor","recircleService","retired","warranty"];
-   Object.assign(item,validateNumberFields(div,names,index));
-   item.totalReceived=item.falseIssue+item.sentToVendor+
-    item.recircleService+item.retired+item.warranty;
-  }
-  reports.push(item);
- });
- return reports;
+      let attempted = 0, pass = 0, fail = 0;
+      qtCategories.forEach(c => {
+        attempted += item[c.key + "Attempted"];
+        pass += item[c.key + "Pass"];
+        fail += item[c.key + "Fail"];
+      });
+      item.grandTotalAttempted = attempted;
+      item.grandTotalPass = pass;
+      item.grandTotalFail = fail;
+      item.passRate = attempted ? (pass / attempted) * 100 : 0;
+      item.failRate = attempted ? (fail / attempted) * 100 : 0;
+    } else {
+      const names = [
+        "totalAttempted", "falseIssue", "sentToVendor", "recircleService",
+        "retired", "warranty", "repairTotalAttempted", "repaired", "repairPending"
+      ];
+      Object.assign(item, validateNumberFields(div, names, index));
+
+      const repairNoteField = div.querySelector('[name="repairNote"]');
+      item.repairNote = repairNoteField ? repairNoteField.value.trim() : "";
+      const repairWords = item.repairNote.split(/\s+/).filter(Boolean);
+      if (repairWords.length > 100) {
+        throw new Error(`Repair Note must not exceed 100 words in Component Report ${index + 1}.`);
+      }
+
+      item.totalReceived = item.falseIssue + item.sentToVendor +
+        item.recircleService + item.retired + item.warranty;
+    }
+
+    reports.push(item);
+  });
+
+  return reports;
 }
 
 // ========================================
@@ -884,45 +906,42 @@ function collectReports(){
 
 function buildReviewDetails(item) {
   if (item.role === "QT") {
-    const categories = qtCategories
-      .map(c => {
-        const attempted = Number(item[c.key + "Attempted"] || 0);
-        const pass = Number(item[c.key + "Pass"] || 0);
-        const fail = Number(item[c.key + "Fail"] || 0);
-
-        if (attempted === 0 && pass === 0 && fail === 0) {
-          return "";
-        }
-
-        return `${c.label}: Attempted ${attempted}, Pass ${pass}, Fail ${fail}`;
-      })
-      .filter(Boolean);
+    const categories = qtCategories.map(c => {
+      const attempted = Number(item[c.key + "Attempted"] || 0);
+      const pass = Number(item[c.key + "Pass"] || 0);
+      const fail = Number(item[c.key + "Fail"] || 0);
+      if (attempted === 0 && pass === 0 && fail === 0) return "";
+      return `${c.label}: Attempted ${attempted}, Pass ${pass}, Fail ${fail}`;
+    }).filter(Boolean);
 
     return categories.join(" | ") +
-      ` | Grand Total: ${item.grandTotalAttempted} attempted, ${item.grandTotalPass} pass, ${item.grandTotalFail} fail | Pass Rate: ${Number(item.passRate).toFixed(2)}% | Fail Rate: ${Number(item.failRate).toFixed(2)}%`;
+      `\nGrand Total: ${item.grandTotalAttempted} attempted, ${item.grandTotalPass} pass, ${item.grandTotalFail} fail` +
+      `\nPass Rate: ${Number(item.passRate).toFixed(2)}% | Fail Rate: ${Number(item.failRate).toFixed(2)}%`;
   }
 
   const fields = [
     ["Attempted", item.totalAttempted],
-    ["False", item.falseIssue],
-    ["Vendor", item.sentToVendor],
-    ["Recircle", item.recircleService],
+    ["False Issue", item.falseIssue],
+    ["Sent to Vendor", item.sentToVendor],
+    ["Recircle Service", item.recircleService],
     ["Retired", item.retired],
     ["Warranty", item.warranty],
-    ["Received", item.totalReceived]
+    ["Total Received", item.totalReceived]
   ];
 
-  return fields
-    .filter(([label, value]) =>
-      value !== undefined &&
-      value !== null &&
-      value !== "" &&
-      Number(value) !== 0
-    )
-    .map(([label, value]) => `${label}: ${value}`)
-    .join(" \n ");
-}
+  const normalDetails = fields
+    .map(([label, value]) => `${label}: ${Number(value || 0)}`)
+    .join("\n");
 
+  let repairDetails =
+    `Repaired Status\n` +
+    `Total Attempted: ${Number(item.repairTotalAttempted || 0)}\n` +
+    `Repaired: ${Number(item.repaired || 0)}\n` +
+    `Repair Pending: ${Number(item.repairPending || 0)}`;
+
+  if (item.repairNote) repairDetails += `\nNote: ${item.repairNote}`;
+  return normalDetails + "\n\n" + repairDetails;
+}
 
 
 // FIXED REVIEW BUTTON
