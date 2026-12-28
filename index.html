@@ -826,26 +826,41 @@ function validateNumberFields(div,names,index){
 }
 
 
+
 function collectReports() {
   const reports = [];
   const date = reportDate.value;
   const name = technician.value.trim();
 
-  if (!date) throw new Error("Please select the Reporting Date.");
-  if (!name) throw new Error("Please select a valid Technician Name from the list.");
+  if (!date) {
+    throw new Error("Please select the Reporting Date.");
+  }
+
+  if (!name) {
+    throw new Error("Please select a valid Technician Name.");
+  }
 
   [...entriesBox.children].forEach((div, index) => {
+
     const componentInput = div.querySelector('[name="componentName"]');
+
     const component = components.find(c =>
-      c.toLowerCase() === componentInput.value.trim().toLowerCase()
+      c.toLowerCase() ===
+      (componentInput?.value || "").trim().toLowerCase()
     );
-    const process = div.querySelector('[name="processType"]').value;
+
+    const process = div.querySelector('[name="processType"]')?.value;
 
     if (!component) {
-      throw new Error(`Please select a valid component in Component Report ${index + 1}.`);
+      throw new Error(
+        `Please select a valid component in Component Report ${index + 1}.`
+      );
     }
+
     if (!process) {
-      throw new Error(`Please select Process Type in Component Report ${index + 1}.`);
+      throw new Error(
+        `Please select Process Type in Component Report ${index + 1}.`
+      );
     }
 
     const item = {
@@ -857,53 +872,121 @@ function collectReports() {
       submittedAt: new Date().toISOString()
     };
 
-    if (currentRole === "QT") {
-      const names = qtCategories.flatMap(c => [
-        c.key + "Attempted", c.key + "Pass", c.key + "Fail"
-      ]);
-      Object.assign(item, validateNumberFields(div, names, index));
+    function readNumber(field) {
+      const input = div.querySelector(`[name="${field}"]`);
 
-      let attempted = 0, pass = 0, fail = 0;
+      if (!input) {
+        throw new Error(
+          `Missing input field "${field}" in Component Report ${index + 1}.`
+        );
+      }
+
+      const value = input.value.trim();
+
+      if (value === "") {
+        throw new Error(
+          `${field} is required in Component Report ${index + 1}.`
+        );
+      }
+
+      const number = Number(value);
+
+      if (!Number.isInteger(number) || number < 0) {
+        throw new Error(
+          `${field} must be a non-negative whole number.`
+        );
+      }
+
+      return number;
+    }
+
+    if (currentRole === "QT") {
+
+      qtCategories.forEach(c => {
+        item[c.key + "Attempted"] = readNumber(c.key + "Attempted");
+        item[c.key + "Pass"] = readNumber(c.key + "Pass");
+        item[c.key + "Fail"] = readNumber(c.key + "Fail");
+      });
+
+      let attempted = 0;
+      let pass = 0;
+      let fail = 0;
+
       qtCategories.forEach(c => {
         attempted += item[c.key + "Attempted"];
         pass += item[c.key + "Pass"];
         fail += item[c.key + "Fail"];
       });
+
       item.grandTotalAttempted = attempted;
       item.grandTotalPass = pass;
       item.grandTotalFail = fail;
-      item.passRate = attempted ? (pass / attempted) * 100 : 0;
-      item.failRate = attempted ? (fail / attempted) * 100 : 0;
-    } else {
-     const names = [
-  "totalAttempted",
-  "falseIssue",
-  "sentToVendor",
-  "recircleService",
-  "retired",
-  "warranty",
-  "repairTotalAttempted",
-  "repaired",
-  "repairPending"
-];
-      Object.assign(item, validateNumberFields(div, names, index));
 
-      const repairNoteField = div.querySelector('[name="repairNote"]');
-      item.repairNote = repairNoteField ? repairNoteField.value.trim() : "";
-      const repairWords = item.repairNote.split(/\s+/).filter(Boolean);
-      if (repairWords.length > 100) {
-        throw new Error(`Repair Note must not exceed 100 words in Component Report ${index + 1}.`);
+      item.passRate = attempted ? pass / attempted * 100 : 0;
+      item.failRate = attempted ? fail / attempted * 100 : 0;
+
+    } else if (currentRole === "RT") {
+
+      const fields = [
+        "totalAttempted",
+        "falseIssue",
+        "sentToVendor",
+        "recircleService",
+        "retired",
+        "warranty",
+        "repairTotalAttempted",
+        "repaired",
+        "repairPending"
+      ];
+
+      fields.forEach(field => {
+        item[field] = readNumber(field);
+      });
+
+      const noteField = div.querySelector('[name="repairNote"]');
+
+      if (!noteField) {
+        throw new Error(
+          `Repair Note input is missing in Component Report ${index + 1}.`
+        );
       }
 
-      item.totalReceived = item.falseIssue + item.sentToVendor +
-        item.recircleService + item.retired + item.warranty;
+      item.repairNote = noteField.value.trim();
+
+      const words = item.repairNote.split(/\s+/).filter(Boolean);
+
+      if (words.length > 100) {
+        throw new Error(
+          `Repair Note must not exceed 100 words in Component Report ${index + 1}.`
+        );
+      }
+
+      item.totalReceived =
+        item.falseIssue +
+        item.sentToVendor +
+        item.recircleService +
+        item.retired +
+        item.warranty;
+
+      console.log("RT REPAIR DATA COLLECTED:", {
+        repairTotalAttempted: item.repairTotalAttempted,
+        repaired: item.repaired,
+        repairPending: item.repairPending,
+        repairNote: item.repairNote
+      });
+
+    } else {
+      throw new Error("Invalid report type.");
     }
 
     reports.push(item);
   });
 
+  console.log("ALL REPORTS COLLECTED:", reports);
+
   return reports;
 }
+
 
 // ========================================
 // REVIEW
