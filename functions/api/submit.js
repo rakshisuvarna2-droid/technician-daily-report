@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return json({
       success: false,
-      error: "Invalid request."
+      error: "Invalid request JSON."
     }, 400);
   }
 
@@ -25,6 +25,34 @@ export async function onRequestPost({ request, env }) {
       success: false,
       error: "Invalid report type."
     }, 400);
+  }
+
+  // Check RT repair fields before forwarding.
+  if (data.role === "RT") {
+    const requiredFields = [
+      "repairTotalAttempted",
+      "repaired",
+      "repairPending",
+      "repairNote"
+    ];
+
+    const missingFields = requiredFields.filter(
+      field => data[field] === undefined || data[field] === null
+    );
+
+    if (missingFields.length > 0) {
+      return json({
+        success: false,
+        error: "RT repair fields are missing from the submitted data.",
+        missingFields,
+        receivedRepairData: {
+          repairTotalAttempted: data.repairTotalAttempted,
+          repaired: data.repaired,
+          repairPending: data.repairPending,
+          repairNote: data.repairNote
+        }
+      }, 400);
+    }
   }
 
   try {
@@ -55,15 +83,23 @@ export async function onRequestPost({ request, env }) {
     if (!response.ok || result.success !== true) {
       return json({
         success: false,
-      error: (result.error || "Google Sheets did not confirm the submission.") +
-  " | Stage: " + (result.stage || "Not provided"),
-        httpStatus: response.status
+        error:
+          (result.error || "Google Sheets did not confirm the submission.") +
+          " | Stage: " + (result.stage || "Not provided"),
+        httpStatus: response.status,
+        googleResponse: result
       }, 502);
     }
 
     return json({
       success: true,
-      message: "Report saved successfully."
+      message: "Report saved successfully.",
+      receivedRepairData: data.role === "RT" ? {
+        repairTotalAttempted: data.repairTotalAttempted,
+        repaired: data.repaired,
+        repairPending: data.repairPending,
+        repairNote: data.repairNote
+      } : undefined
     });
 
   } catch (err) {
